@@ -467,6 +467,30 @@ def _compare_temporal_leads(article: str, snapshots: dict, pivot_window: dict, c
     })
 
 
+def _is_good_framing(record):
+    """A saved record worth keeping: an LLM comparison actually completed and was dated."""
+    if not isinstance(record, dict) or record.get("error") or not record.get("run_ts"):
+        return False
+    if record.get("outcome"):
+        return record["outcome"] == "compared"
+    return bool(record.get("divergences")) or (record.get("llm_usage") or {}).get("calls", 0) > 0
+
+
+def _prior_good_framing(name, attempt):
+    """Return the previously saved good framing annotated with this failed attempt, else None.
+
+    A run that could not compare (error, missing editions, withheld leads) must not replace a
+    dated comparison that did complete; the failure is recorded beside it instead.
+    """
+    prior = config.load_findings(name)
+    if not _is_good_framing(prior):
+        return None
+    reason = attempt.get("error") or attempt.get("summary") or "no comparison was produced"
+    return {**prior, "last_attempt": {
+        "attempted_at": attempt["run_ts"], "reason": reason, "llm_usage": attempt.get("llm_usage"),
+    }}
+
+
 # --- main entry point ------------------------------------------------------------
 
 def framing_lite(
@@ -499,19 +523,25 @@ def framing_lite(
     slug = slugify(article)
     print(f"\n=== CROSS-LANGUAGE LEAD COMPARISON — {article} ===")
 
-    def finish(result):
+    def finish(result, compared=False):
         usage = llm_backend.usage_summary(client, usage_start)
         result.update({
             "run_ts": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "outcome": "compared" if compared else ("error" if result.get("error") else "insufficient"),
             "model": getattr(client, "model", None),
             "llm_usage": usage,
             "elapsed_seconds": round(time.monotonic() - started, 3),
         })
         if persist:
-            config.write_findings(f"{slug}.framing.json", result)
+            kept = None if compared else _prior_good_framing(f"{slug}.framing.json", result)
+            config.write_findings(f"{slug}.framing.json", kept or result)
         print(f"  LLM usage: {llm_backend.format_usage(usage)}")
         if persist:
-            print(f"  wrote findings/{slug}.framing.json")
+            if kept:
+                print(f"  kept last good findings/{slug}.framing.json (analysed {kept['run_ts'][:10]}); "
+                      f"this run: {kept['last_attempt']['reason']}")
+            else:
+                print(f"  wrote findings/{slug}.framing.json")
         return result
 
     # 1. Categorize
@@ -610,4 +640,4 @@ def framing_lite(
         "divergences": divergences,
         "summary": comparison.get("summary", ""),
     }
-    return finish(out)
+    return finish(out, compared=True)

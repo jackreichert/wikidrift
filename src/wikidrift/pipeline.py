@@ -42,6 +42,7 @@ SOURCE_CHECK_MAX_AGE = dt.timedelta(days=7)
 EPISODE_ANALYSIS_SCHEMA_VERSION = 1
 EPISODE_RECORD_FIELDS = {
     "episode_id", "episode_index", "episode_window", "analysis_status", "reason",
+    "analysed_at", "last_attempt",
 }
 
 
@@ -229,6 +230,7 @@ def _episode_record(window, index, result=None, error=None):
         "episode_index": index,
         "episode_window": window,
         "analysis_status": "unavailable" if error else "available",
+        "analysed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
     })
     if error:
         record["reason"] = str(error)
@@ -247,11 +249,52 @@ def _episode_artifact(article, records):
     return {
         **primary_result,
         "article": article,
+        "analysed_at": primary.get("analysed_at"),
         "schema_version": EPISODE_ANALYSIS_SCHEMA_VERSION,
         "analysis_scope": "confirmed_episodes",
         "episode_count": len(records),
         "episodes": records,
     }
+
+
+def _framing_record_failed(record):
+    return (
+        record.get("analysis_status") == "unavailable"
+        or bool(record.get("error"))
+        or record.get("outcome") in {"error", "insufficient"}
+    )
+
+
+def _carry_forward_framing(slug, records):
+    """Keep each event's last good framing when this run could not compare it.
+
+    Matches by episode id, so an event that no longer exists (a newer exact result replaced it)
+    is dropped while a transient failure keeps its dated comparison plus the reason it was not
+    refreshed.
+    """
+    prior = config.load_findings(f"{slug}.framing.json")
+    prior_by_id = {
+        record.get("episode_id"): record
+        for record in prior.get("episodes") or []
+        if isinstance(record, dict)
+        and record.get("analysis_status") == "available"
+        and not _framing_record_failed(record)
+        and (record.get("run_ts") or record.get("analysed_at"))
+    }
+    carried = []
+    for record in records:
+        previous = prior_by_id.get(record.get("episode_id")) if _framing_record_failed(record) else None
+        if previous:
+            reason = record.get("reason") or record.get("error") or record.get("summary") or "no comparison was produced"
+            previous = {
+                **previous,
+                "last_attempt": {"attempted_at": record.get("analysed_at"), "reason": reason},
+            }
+            carried.append(previous)
+            print(f"  framing episode {record.get('episode_id')}: kept last good analysis ({reason})")
+        else:
+            carried.append(record)
+    return carried
 
 
 def analyze_confirmed_episodes(
@@ -341,6 +384,8 @@ def analyze_confirmed_episodes(
     artifacts = {}
     slug = config.slugify(article)
     for layer, records in layer_records.items():
+        if layer == "framing":
+            records = _carry_forward_framing(slug, records)
         artifact = _episode_artifact(article, records)
         config.write_findings(f"{slug}.{layer}.json", artifact)
         artifacts[layer] = artifact

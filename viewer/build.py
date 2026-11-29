@@ -887,6 +887,13 @@ def diff_section(diff):
     )
 
 
+def _carried_label(pivot):
+    carried = pivot.get("carried_over")
+    if not isinstance(carried, dict):
+        return ""
+    return f" · {_last_analysed_phrase(_stamp_date(carried.get('analysed_at')))}"
+
+
 def _pivot_links(pv, slug):
     pivs = pv.get("pivots") or []
     items = []
@@ -899,7 +906,7 @@ def _pivot_links(pv, slug):
         items.append(
             f'<li><a class="pv-link" href="{slug}.p{i}.html">'
             f'<span><b>{esc(p["start"])} → {esc(p["end"])}</b>'
-            f'<span class="muted"> · {esc(pct_s)}</span></span>'
+            f'<span class="muted"> · {esc(pct_s)}{esc(_carried_label(p))}</span></span>'
             f'<span class="f-go" aria-hidden="true">→</span></a></li>'
         )
     return "".join(items)
@@ -911,13 +918,26 @@ def render_pivots(pv, slug):
     return (
         f'<h2>Which candidate rewrite windows stood out?</h2>'
         f'<p class="lead">{WHAT["diff"]}</p>'
+        f'{_analysed_stamp(pv)}'
         f'<p class="brief-sum">The coarse PWR scan found <b>{n}</b> candidate window{"s" if n != 1 else ""}. '
         f'Open one to read the old wording next to the new wording.</p>'
         f'<ul class="pvlinks">{_pivot_links(pv, slug)}</ul>'
     )
 
 
-def pivot_page(article, p, i):
+def _pivot_page_dating(pivot, pv, retained):
+    carried = pivot.get("carried_over")
+    if isinstance(carried, dict):
+        return _retained_notice({
+            "date": _stamp_date(carried.get("analysed_at")),
+            "reason": carried.get("reason") or "no reason was recorded",
+        })
+    if retained:
+        return _retained_notice(retained)
+    return _analysed_stamp({"analysed_at": pivot.get("analysed_at") or (pv or {}).get("analysed_at")})
+
+
+def pivot_page(article, p, i, pv=None, retained=None):
     slug = slugify(article)
     status = _pivot_status(p)
     title = {
@@ -936,7 +956,8 @@ def pivot_page(article, p, i):
         f'Read it like tracked changes: <del>struck-out text</del> was removed; '
         f'<ins>highlighted text</ins> was added (color hints which account added it).</p>'
         f'<p class="disclaimer">{exact_status}. This is the coarse candidate window, not the exact event pair. '
-        f'Something to inspect — not a finished judgment.</p></div>'
+        f'Something to inspect — not a finished judgment.</p>'
+        f'{_pivot_page_dating(p, pv, retained)}</div>'
         f'<div class="workspace">'
         + redline(p["before_text"], p["after_text"], p.get("authors_after"), p.get("authors_before"))
         + '</div>'
@@ -1040,6 +1061,53 @@ def _rewrite_state(article, f):
     return _rewrite_info(article, f)[0]
 
 
+def _stamp_date(stamp):
+    return stamp[:10] if isinstance(stamp, str) and stamp else None
+
+
+def _retained_analysis(article, f):
+    """The last good dated pivots kept because a newer run could not replace them, else None.
+
+    The reason comes from the confirmation when it is withheld or stale, otherwise from the
+    export's recorded status. Pivots exported before runs were dated read as an unrecorded date.
+    """
+    pv = f.pivots.get(article) or {}
+    if not pv.get("pivots"):
+        return None
+    confirmation = f.confirmations.get(article) or {}
+    recorded = f.rewrite_status.get(article)
+    recorded = recorded if isinstance(recorded, dict) else {}
+    if confirmation.get("status") == "unavailable":
+        reason = _rewrite_info(article, f)[1]
+    elif recorded.get("state") == "unavailable":
+        reason = recorded.get("reason")
+    else:
+        return None
+    return {
+        "date": _stamp_date(pv.get("analysed_at")) or _stamp_date(recorded.get("last_analysed")),
+        "reason": reason or "no reason was recorded",
+    }
+
+
+def _last_analysed_phrase(date):
+    return f"last analysed {date}" if date else "last analysed on an unrecorded date"
+
+
+def _retained_notice(retained):
+    """Say which analysis is shown and why a newer run did not replace it."""
+    return (
+        '<p class="coverage-note retained-note"><b>'
+        f'{esc(_last_analysed_phrase(retained["date"]).capitalize())}.</b> '
+        f'A newer run did not replace it: {esc(retained["reason"])}. '
+        'This is the previous result, not a new finding and not a finding that nothing changed.</p>'
+    )
+
+
+def _analysed_stamp(pv):
+    date = _stamp_date((pv or {}).get("analysed_at"))
+    return f'<p class="coverage-note analysed-stamp">Analysed <b>{esc(date)}</b>.</p>' if date else ""
+
+
 def _unavailable_rewrite_copy(reason, has_intervals=False):
     if reason and reason.startswith("artifact withheld"):
         detail = reason.partition(":")[2].strip() or "trust requirements were not met"
@@ -1098,7 +1166,8 @@ def headline(article, f):
     bits = []
     confirmation = f.confirmations.get(article) or {}
     confirmed_episodes = confirmation.get("confirmed_episodes") or []
-    top = None if confirmation else _top_pivot(article, f)
+    retained = _retained_analysis(article, f) if confirmation.get("status") == "unavailable" else None
+    top = _top_pivot(article, f) if retained or not confirmation else None
     if confirmed_episodes:
         strongest = max(confirmed_episodes, key=lambda episode: episode.get("pwr_mass") or 0)
         count = len(confirmed_episodes)
@@ -1123,6 +1192,8 @@ def headline(article, f):
                 f"Long-lived wording was substantially replaced around {start} "
                 f"({kind} window; {_pwr_read(pct)} at the peak)"
             )
+        if retained:
+            core = f"{_last_analysed_phrase(retained['date']).capitalize()}: {core[0].lower()}{core[1:]}"
         bits.append(core)
     elif article in f.diffs:
         bits.append("Before-and-after comparison of two English versions")
@@ -1236,9 +1307,18 @@ def _signal_cards(article, f):
     cards = []
     confirmation = f.confirmations.get(article) or {}
     confirmed_episodes = confirmation.get("confirmed_episodes") or []
-    top = None if confirmation else _top_pivot(article, f)
-    pivs = [] if confirmation else (f.pivots.get(article) or {}).get("pivots") or []
-    if confirmed_episodes:
+    retained = _retained_analysis(article, f) if confirmation.get("status") == "unavailable" else None
+    top = _top_pivot(article, f) if retained or not confirmation else None
+    pivs = (f.pivots.get(article) or {}).get("pivots") or [] if retained or not confirmation else []
+    if retained and top:
+        cards.append(
+            f'<div class="signal-card hot">'
+            f'<div class="signal-label">Rewrite ({esc(_last_analysed_phrase(retained["date"]))})</div>'
+            f'<div class="signal-value">{esc(top.get("start", "?"))} → {esc(top.get("end", "?"))}</div>'
+            f'<p class="signal-note">A newer run did not replace this result: {esc(retained["reason"])}. '
+            f'Open <a href="#diff">Rewrite</a> to read the old and new text.</p></div>'
+        )
+    elif confirmed_episodes:
         strongest = max(confirmed_episodes, key=lambda episode: episode.get("pwr_mass") or 0)
         drop = 100 * (strongest.get("durable_spine_drop") or 0)
         cards.append(
@@ -2394,6 +2474,14 @@ def _temporal_change_cell(before_text, after_text, before_evidence, after_eviden
     )
 
 
+def _framing_dating(fr):
+    date = _stamp_date(fr.get("run_ts") or fr.get("analysed_at"))
+    attempt = fr.get("last_attempt")
+    if isinstance(attempt, dict):
+        return _retained_notice({"date": date, "reason": attempt.get("reason") or "no reason was recorded"})
+    return _analysed_stamp({"analysed_at": date})
+
+
 def framing_lite_block(fr):
     """Extra cross-language opening comparisons (when present)."""
     if not fr:
@@ -2417,7 +2505,7 @@ def framing_lite_block(fr):
     )
     if summary:
         head += f'<p class="brief-sum">{esc(summary)}</p>'
-    head += pivot_note
+    head += _framing_dating(fr) + pivot_note
     if editions:
         head += f'<p class="muted">Languages compared: {esc(", ".join(editions))}.</p>'
     snapshots = fr.get("snapshots") or {}
@@ -2547,7 +2635,7 @@ def _layer_flags(article, f):
     has_rev = bool(_version_records(f.receipts.get(article), framing))
     return [
         ("Rewrite" if rewrite_state != "none" else "Rewrite (no candidate found)",
-         rewrite_state != "unavailable", "not available"),
+         rewrite_state != "unavailable" or bool(_retained_analysis(article, f)), "not available"),
         ("Vocabulary", has_lex, "not available"),
         ("Citations", has_src, "not available"),
         ("Framing", has_framing, "not available"),
@@ -2565,12 +2653,21 @@ def article_page(article, f, categories=None):
     layers = _layer_flags(article, f)
     panels = [("Overview", overview_section(article, f, layers), "overview")]
     confirmation = f.confirmations.get(article)
+    retained = _retained_analysis(article, f)
     if confirmation:
-        panels.append(("Rewrite", confirmation_section(confirmation, pv, slugify(article)), "diff"))
+        rewrite_html = confirmation_section(confirmation, pv, slugify(article))
+        if retained:
+            rewrite_html += _retained_notice(retained)
+            if confirmation.get("status") == "unavailable":
+                rewrite_html += render_pivots(pv, slugify(article))
+        panels.append(("Rewrite", rewrite_html, "diff"))
     elif pv:
         chart = _interval_profile_chart({"coarse_verdict": "PIVOT?", "status": "candidate"})
+        notice = _retained_notice(retained) if retained else ""
         panels.append((
-            "Rewrite", render_pivots(pv, slugify(article)) + _durable_spine_explanation() + chart, "diff"
+            "Rewrite",
+            notice + render_pivots(pv, slugify(article)) + _durable_spine_explanation() + chart,
+            "diff",
         ))
     elif diff:
         chart = _interval_profile_chart({"coarse_verdict": "PIVOT?", "status": "candidate"})
@@ -2898,7 +2995,7 @@ def main(argv=None):
         (SITE / "article" / f"{slugify(a)}.html").write_text(article_page(a, f, categories), encoding="utf-8")
         if a in f.pivots:
             for i, p in enumerate(f.pivots[a]["pivots"]):
-                (SITE / "article" / f"{slugify(a)}.p{i}.html").write_text(pivot_page(a, p, i), encoding="utf-8")
+                (SITE / "article" / f"{slugify(a)}.p{i}.html").write_text(pivot_page(a, p, i, f.pivots[a], _retained_analysis(a, f)), encoding="utf-8")
     print(f"built {len(articles)} article pages + home(about)/findings/summary/methodology/glossary -> {SITE}")
     print(f"CNAME {CUSTOM_DOMAIN}")
     for a in articles:
