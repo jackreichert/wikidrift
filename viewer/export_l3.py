@@ -9,9 +9,11 @@ per-article JSON the static site renders:
 
 Fulfills L3 (spike 003, highlight-overlay). Writes to viewer/data/. Run: python viewer/export_l3.py
 """
+import datetime as dt
 import json
 import pathlib
 import sys
+import uuid
 from collections import Counter
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
@@ -29,6 +31,38 @@ BLAME_TOKENS = 1500                        # blame the lead only (full-article i
 # Simple before/after diff fallback (articles with no L1 pivot). None = auto (2yr before onset).
 DIFF = {"Warsaw concentration camp": "2018-06-01"}
 BLAME = ["Zionism"]
+
+
+def _now_iso():
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _describe_error(exc):
+    message = " ".join(str(exc).split())
+    return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
+
+
+def _write_json_atomic(path, obj, **dump_kwargs):
+    """Replace *path* only once the new JSON is fully written, so a crash never truncates it."""
+    path = pathlib.Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        temporary.write_text(json.dumps(obj, ensure_ascii=False, **dump_kwargs), encoding="utf-8")
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def _load_prior_pivots(output):
+    """The last good pivots export at *output*, or None when absent, unreadable, or empty."""
+    try:
+        prior = json.loads(pathlib.Path(output).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if isinstance(prior, dict) and isinstance(prior.get("pivots"), list) and prior["pivots"]:
+        return prior
+    return None
 
 
 def _load_confirmation_artifact(findings_dir, article):
@@ -138,11 +172,10 @@ def export_diff(article, before=None, lang="en"):
         before, src = _before_date(article)
     rb, tsb, _, pb = fetch_asof(lang, article, f"{before}T00:00:00Z")
     ra, tsa, _, pa = fetch_asof(lang, article, None)
-    out = {"article": article, "lang": lang, "before_source": src,
+    out = {"article": article, "lang": lang, "before_source": src, "analysed_at": _now_iso(),
            "before": {"revid": rb, "ts": tsb, "date": before, "text": pb},
            "after": {"revid": ra, "ts": tsa, "text": pa}}
-    DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / f"{config.slugify(article)}.diff.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    _write_json_atomic(DATA / f"{config.slugify(article)}.diff.json", out)
     print(f"  diff {article}: before {before} ({len(pb):,} chars) vs now ({len(pa):,} chars)")
 
 
@@ -167,9 +200,9 @@ def export_blame(article):
         else:
             cur = {"o_rev_id": orev, "editor": u, "o_time": (ts or "")[:10], "text": s}
             spans.append(cur)
-    out = {"article": article, "revid": rev, "tokens": len(toks), "spans": spans}
-    DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / f"{config.slugify(article)}.blame.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    out = {"article": article, "revid": rev, "tokens": len(toks), "spans": spans,
+           "analysed_at": _now_iso()}
+    _write_json_atomic(DATA / f"{config.slugify(article)}.blame.json", out)
     print(f"  blame {article}: {len(toks)} tokens (lead) → {len(spans)} authored spans, rev {rev}")
 
 
@@ -219,40 +252,41 @@ def _revision_authors(article, database=None):
         con.close()
 
 
-def _exact_pivots(article, confirmation, database=None):
-    authors = _revision_authors(article, database)
-    pivots = []
-    unavailable_pairs = []
-    for episode in confirmation.get("confirmed_episodes") or []:
-        before_revid = episode.get("before_revid")
-        after_revid = episode.get("after_revid")
-        before_text = prose_at(before_revid)
-        after_text = prose_at(after_revid)
-        if not before_text or not after_text:
-            unavailable_pairs.append(f"{before_revid}→{after_revid}")
-            continue
-        before_tokens = provenance.tokens_at(article, before_revid)
-        after_tokens = provenance.tokens_at(article, after_revid)
-        _report_missing_authorship(article, before_revid, before_tokens)
-        _report_missing_authorship(article, after_revid, after_tokens)
-        pivots.append({
-            "start": episode.get("candidate_start") or episode.get("before_timestamp", "")[:10],
-            "end": episode.get("candidate_end") or episode.get("after_timestamp", "")[:10],
-            "peak_pct": round(100 * (episode.get("durable_spine_drop") or 0), 2),
-            "pwr_mass": episode.get("pwr_mass"),
-            "before_rev": before_revid,
-            "after_rev": after_revid,
-            "status": "confirmed",
-            "metric": "exact_durable_spine_drop",
-            "duration_seconds": episode.get("duration_seconds"),
-            "attribution": episode.get("attribution"),
-            "attribution_unavailable": episode.get("attribution_unavailable"),
-            "before_text": before_text,
-            "after_text": after_text,
-            "authors_before": _word_authors(before_tokens, authors),
-            "authors_after": _word_authors(after_tokens, authors),
-        })
-    return pivots, unavailable_pairs
+def _authorship_for(article, before_revid, after_revid):
+    before_tokens = provenance.tokens_at(article, before_revid)
+    after_tokens = provenance.tokens_at(article, after_revid)
+    _report_missing_authorship(article, before_revid, before_tokens)
+    _report_missing_authorship(article, after_revid, after_tokens)
+    return before_tokens, after_tokens
+
+
+def _exact_pivot(article, episode, authors):
+    """Materialize one exact episode; returns (pivot or None, pair label)."""
+    before_revid = episode.get("before_revid")
+    after_revid = episode.get("after_revid")
+    pair = f"{before_revid}→{after_revid}"
+    before_text = prose_at(before_revid)
+    after_text = prose_at(after_revid)
+    if not before_text or not after_text:
+        return None, pair
+    before_tokens, after_tokens = _authorship_for(article, before_revid, after_revid)
+    return {
+        "start": episode.get("candidate_start") or episode.get("before_timestamp", "")[:10],
+        "end": episode.get("candidate_end") or episode.get("after_timestamp", "")[:10],
+        "peak_pct": round(100 * (episode.get("durable_spine_drop") or 0), 2),
+        "pwr_mass": episode.get("pwr_mass"),
+        "before_rev": before_revid,
+        "after_rev": after_revid,
+        "status": "confirmed",
+        "metric": "exact_durable_spine_drop",
+        "duration_seconds": episode.get("duration_seconds"),
+        "attribution": episode.get("attribution"),
+        "attribution_unavailable": episode.get("attribution_unavailable"),
+        "before_text": before_text,
+        "after_text": after_text,
+        "authors_before": _word_authors(before_tokens, authors),
+        "authors_after": _word_authors(after_tokens, authors),
+    }, pair
 
 
 def _materialize_candidate_revision_pair(candidate):
@@ -271,50 +305,131 @@ def _materialize_candidate_revision_pair(candidate):
     return before_revid, after_revid, before_text, after_text
 
 
-def _candidate_pivots(article, confirmation, database=None):
+def _candidate_pivot(article, candidate, authors):
+    """Materialize one evaluated coarse candidate; returns (pivot or None, pair label)."""
+    before_revid, after_revid, before_text, after_text = _materialize_candidate_revision_pair(candidate)
+    pair = f"{before_revid}→{after_revid}"
+    if not before_text or not after_text:
+        return None, pair
+    before_tokens, after_tokens = _authorship_for(article, before_revid, after_revid)
+    decision = candidate.get("decision") or "rejected"
+    return {
+        "start": candidate.get("candidate_start"),
+        "end": candidate.get("candidate_end"),
+        "peak_pct": candidate.get("peak_pct"),
+        "pwr_mass": candidate.get("pwr_mass"),
+        "before_rev": before_revid,
+        "after_rev": after_revid,
+        "status": "confirmed" if decision == "confirmed" else "rejected",
+        "decision": decision,
+        "rejection_reason": candidate.get("rejection_reason"),
+        "durable_spine_drop": candidate.get("durable_spine_drop"),
+        "metric": "persistence_weighted_loss",
+        "before_text": before_text,
+        "after_text": after_text,
+        "authors_before": _word_authors(before_tokens, authors),
+        "authors_after": _word_authors(after_tokens, authors),
+    }, pair
+
+
+def _planned_window(item):
+    return (
+        item.get("candidate_start") or (item.get("before_timestamp") or "")[:10] or None,
+        item.get("candidate_end") or (item.get("after_timestamp") or "")[:10] or None,
+    )
+
+
+def _planned_pair(item):
+    before = item.get("candidate_before_revid") or item.get("before_revid")
+    after = item.get("candidate_after_revid") or item.get("after_revid")
+    return f"{before}→{after}"
+
+
+def _collect_pivots(article, items, materialize, authors, prior=None):
+    """Materialize every item independently; one failing pair never aborts its siblings.
+
+    A pair whose text could not be fetched (network error or empty revision) falls back to the
+    same window in the *prior* export, flagged ``carried_over`` with its original date, so a
+    transient outage does not erase an analysis that was already good.
+    """
+    prior_by_window = {}
+    for pivot in (prior or {}).get("pivots") or []:
+        prior_by_window.setdefault((pivot.get("start"), pivot.get("end")), pivot)
+    prior_date = (prior or {}).get("analysed_at")
+    pivots, unavailable_pairs, failures = [], [], []
+    for item in items:
+        try:
+            pivot, pair = materialize(article, item, authors)
+            error = None if pivot else "revision text unavailable"
+        except Exception as exc:  # noqa: BLE001 — a single pair must not abort the export loop
+            pivot, pair, error = None, _planned_pair(item), _describe_error(exc)
+            print(f"  pivots {article}: pair {pair} failed ({error})")
+        if pivot:
+            pivot["analysed_at"] = None
+            pivots.append(pivot)
+            continue
+        unavailable_pairs.append(pair)
+        previous = prior_by_window.get(_planned_window(item))
+        failures.append({"pair": pair, "error": error, "carried_over": bool(previous)})
+        if previous:
+            pivots.append({
+                **previous,
+                "carried_over": {"analysed_at": previous.get("analysed_at") or prior_date, "reason": error},
+            })
+    return pivots, unavailable_pairs, failures
+
+
+def _candidate_pivots(article, confirmation, database=None, prior=None):
     """Materialize each evaluated coarse candidate as an inspectable redline."""
     authors = _revision_authors(article, database)
-    pivots = []
-    unavailable_pairs = []
-    for candidate in confirmation.get("evaluated_candidates") or []:
-        before_revid, after_revid, before_text, after_text = _materialize_candidate_revision_pair(candidate)
-        if not before_text or not after_text:
-            unavailable_pairs.append(f"{before_revid}→{after_revid}")
-            continue
-        before_tokens = provenance.tokens_at(article, before_revid)
-        after_tokens = provenance.tokens_at(article, after_revid)
-        _report_missing_authorship(article, before_revid, before_tokens)
-        _report_missing_authorship(article, after_revid, after_tokens)
-        decision = candidate.get("decision") or "rejected"
-        pivots.append({
-            "start": candidate.get("candidate_start"),
-            "end": candidate.get("candidate_end"),
-            "peak_pct": candidate.get("peak_pct"),
-            "pwr_mass": candidate.get("pwr_mass"),
-            "before_rev": before_revid,
-            "after_rev": after_revid,
-            "status": "confirmed" if decision == "confirmed" else "rejected",
-            "decision": decision,
-            "rejection_reason": candidate.get("rejection_reason"),
-            "durable_spine_drop": candidate.get("durable_spine_drop"),
-            "metric": "persistence_weighted_loss",
-            "before_text": before_text,
-            "after_text": after_text,
-            "authors_before": _word_authors(before_tokens, authors),
-            "authors_after": _word_authors(after_tokens, authors),
-        })
-    return pivots, unavailable_pairs
+    return _collect_pivots(
+        article, confirmation.get("evaluated_candidates") or [], _candidate_pivot, authors, prior,
+    )
 
 
-def _unavailable_export(output, article, state, reason):
-    """Record rewrite status without deleting existing pivots.
+def _exact_pivots(article, confirmation, database=None, prior=None):
+    authors = _revision_authors(article, database)
+    return _collect_pivots(
+        article, confirmation.get("confirmed_episodes") or [], _exact_pivot, authors, prior,
+    )
 
-    Stale/withheld confirmations used to ``unlink`` ``*.pivots.json``, which wiped
-    production redlines when a stale shard beat a fresher canonical confirmation.
-    UI already withholds via ``rewrite_status``; keep the pivots file for recovery.
+
+def _analysis_inputs(confirmation):
+    """The inputs a dated result was computed from, so a later reader can tell what it reflects."""
+    return {
+        "confirmation_run_ts": confirmation.get("run_ts"),
+        "confirmation_status": confirmation.get("status"),
+        "corpus_horizon": confirmation.get("corpus_horizon"),
+        "thresholds": confirmation.get("thresholds"),
+        "candidates_evaluated": len(confirmation.get("evaluated_candidates") or []),
+        "episodes_confirmed": len(confirmation.get("confirmed_episodes") or []),
+    }
+
+
+def _unavailable_export(output, article, state, reason, confirmation=None):
+    """Record why this run produced no replacement, without touching the last good pivots.
+
+    Stale/withheld confirmations and network failures used to wipe or silently skip redlines.
+    The pivots file is never removed here; when one exists its date is surfaced as
+    ``last_analysed`` so the UI can say what is being shown and why it was not refreshed.
     """
-    print(f"  pivots {article}: {state} (L1={reason})")
-    return {"state": state, "reason": reason}
+    attempted_at = _now_iso()
+    status = {"state": state, "reason": reason}
+    if state == "none":
+        status["analysed_at"] = attempted_at
+        status["inputs"] = _analysis_inputs(confirmation or {})
+        print(f"  pivots {article}: {state} (L1={reason})")
+        return status
+    status["attempted_at"] = attempted_at
+    prior = _load_prior_pivots(output)
+    if prior:
+        status["retained_pivots"] = len(prior["pivots"])
+        status["last_analysed"] = prior.get("analysed_at")
+        when = prior.get("analysed_at") or "an unrecorded date"
+        print(f"  pivots {article}: {state} (L1={reason}); kept last analysis from {when}")
+    else:
+        print(f"  pivots {article}: {state} (L1={reason})")
+    return status
 
 
 def _export_candidate_pivots(article, confirmation, output, database=None):
@@ -329,31 +444,53 @@ def _export_candidate_pivots(article, confirmation, output, database=None):
     horizon = _current_horizon(article, database)
     if not confirmation_is_fresh(confirmation, horizon):
         return _unavailable_export(output, article, "unavailable", "stale exact confirmation")
+    prior = _load_prior_pivots(output)
     candidates = confirmation.get("evaluated_candidates") or []
     if candidates:
-        pivots, unavailable_pairs = _candidate_pivots(article, confirmation, database)
+        pivots, unavailable_pairs, failures = _candidate_pivots(article, confirmation, database, prior)
     elif confirmation.get("status") == "confirmed":
-        pivots, unavailable_pairs = _exact_pivots(article, confirmation, database)
+        pivots, unavailable_pairs, failures = _exact_pivots(article, confirmation, database, prior)
     else:
         return _unavailable_export(
             output,
             article,
             "none",
             confirmation.get("reason") or confirmation.get("status"),
+            confirmation,
         )
-    if not pivots:
+    fresh = [pivot for pivot in pivots if not pivot.get("carried_over")]
+    if not fresh:
         pairs = ", ".join(unavailable_pairs) or "none recorded"
+        detail = next((failure["error"] for failure in failures if failure["error"]), None)
         reason = f"candidate pair could not be materialized: {pairs}"
-        return _unavailable_export(output, article, "unavailable", reason)
-    DATA.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps({
+        if detail:
+            reason += f" ({detail})"
+        return _unavailable_export(output, article, "unavailable", reason, confirmation)
+    analysed_at = _now_iso()
+    for pivot in fresh:
+        pivot["analysed_at"] = analysed_at
+    inputs = _analysis_inputs(confirmation)
+    _write_json_atomic(output, {
         "article": article,
+        "analysed_at": analysed_at,
+        "inputs": inputs,
         "corpus_horizon": confirmation.get("corpus_horizon"),
         "pivots": pivots,
         "unavailable_pairs": unavailable_pairs,
-    }, ensure_ascii=False), encoding="utf-8")
-    print(f"  pivots {article}: {len(pivots)} candidate redline(s)")
-    return {"state": "finding", "reason": "candidate redlines available"}
+        "failed_pairs": failures,
+    })
+    carried = sum(1 for pivot in pivots if pivot.get("carried_over"))
+    note = f" ({carried} carried over from the previous analysis)" if carried else ""
+    print(f"  pivots {article}: {len(pivots)} candidate redline(s){note}")
+    status = {
+        "state": "finding",
+        "reason": "candidate redlines available",
+        "analysed_at": analysed_at,
+        "inputs": inputs,
+    }
+    if failures:
+        status["partial_failures"] = failures
+    return status
 
 
 def _export_legacy_coarse_pivots(article, output):
@@ -380,23 +517,60 @@ def export_pivots(article, findings_dir=None, database=None):
     return _export_legacy_coarse_pivots(article, output)
 
 
-if __name__ == "__main__":
+def export_pivots_safely(article, **source):
+    """Export one article; any failure is recorded as its status and never raised to the roster loop."""
+    try:
+        return export_pivots(article, **source)
+    except Exception as exc:  # noqa: BLE001 — one article's failure must not strand the rest of the roster
+        reason = f"export failed: {_describe_error(exc)}"
+        return _unavailable_export(DATA / f"{config.slugify(article)}.pivots.json", article, "unavailable", reason)
+
+
+def _load_rewrite_status(path):
+    try:
+        prior = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return prior if isinstance(prior, dict) else {}
+
+
+def export_roster(article_sources):
+    """Export every article, then merge into rewrite_status.json.
+
+    Entries from earlier runs for articles outside this roster are preserved, not dropped.
+    Returns ``(statuses, failed)`` for this run, where *failed* lists articles whose export raised.
+    """
+    statuses = {}
+    failed = []
+    for article, source in article_sources.items():
+        status = export_pivots_safely(article, **source)
+        statuses[article] = status
+        if str(status.get("reason", "")).startswith("export failed:"):
+            failed.append(article)
+    status_path = DATA / "rewrite_status.json"
+    merged = {**_load_rewrite_status(status_path), **statuses}
+    _write_json_atomic(status_path, dict(sorted(merged.items())), indent=2)
+    return statuses, failed
+
+
+def main():
     print("exporting L3 pivot timelines + authored diffs (WikiWho)...")
-    have_pivots = set()
-    rewrite_status = {}
     article_sources = published_article_sources()
-    articles = list(article_sources)
-    print(f"  export roster: {len(articles)} article(s) from profiles and confirmations")
-    for a in articles:
-        status = export_pivots(a, **article_sources[a])
-        rewrite_status[a] = status
-        if status["state"] == "finding":
-            have_pivots.add(a)
-    DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / "rewrite_status.json").write_text(
-        json.dumps(rewrite_status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"  export roster: {len(article_sources)} article(s) from profiles and confirmations")
+    statuses, failed = export_roster(article_sources)
+    have_pivots = {article for article, status in statuses.items() if status["state"] == "finding"}
     print("exporting L3 simple diff fallback...")
-    for a, b in DIFF.items():
-        if a not in have_pivots:
-            export_diff(a, b)
+    for article, before in DIFF.items():
+        if article in have_pivots:
+            continue
+        try:
+            export_diff(article, before)
+        except Exception as exc:  # noqa: BLE001 — keep the previous diff on disk when a fetch fails
+            print(f"  diff {article}: not refreshed, previous export kept ({_describe_error(exc)})")
+    if failed:
+        print(f"  {len(failed)} article(s) failed and kept their last analysis: {', '.join(failed)}")
     print("done -> viewer/data/")
+
+
+if __name__ == "__main__":
+    main()
