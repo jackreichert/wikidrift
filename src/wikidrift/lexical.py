@@ -11,6 +11,7 @@ No model training and no LLM key required.
 from __future__ import annotations
 
 import collections
+import datetime as dt
 import math
 import re
 
@@ -144,6 +145,41 @@ def _baseline_adequacy(before_tokens, after_tokens, min_tokens, max_size_ratio):
     return True, None, size_ratio
 
 
+def _is_good_lexical(record):
+    """A saved lexical result worth keeping: an adequate dated comparison."""
+    if not isinstance(record, dict) or record.get("error"):
+        return False
+    if record.get("adequate") is False or record.get("mode") in {"not_applicable", "insufficient_baseline"}:
+        return False
+    if record.get("adequate") is True:
+        return True
+    return record.get("js_divergence") is not None and bool(record.get("span"))
+
+
+def _prior_good_lexical(name, attempt):
+    """Return the previously saved good lexical result annotated with this failed attempt, else None."""
+    prior = config.load_findings(name)
+    if not _is_good_lexical(prior):
+        return None
+    reason = attempt.get("adequacy_reason") or attempt.get("error") or "no comparison was produced"
+    return {**prior, "last_attempt": {
+        "attempted_at": attempt["analysed_at"], "reason": reason,
+    }}
+
+
+def _persist_lexical(article, out, *, good):
+    slug = config.slugify(article)
+    name = f"{slug}.lexical.json"
+    kept = None if good else _prior_good_lexical(name, out)
+    config.write_findings(name, kept or out)
+    if kept:
+        when = (kept.get("analysed_at") or kept.get("run_ts") or "")[:10] or "an unrecorded date"
+        print(f"  kept last good findings/{name} (analysed {when}); this run: {kept['last_attempt']['reason']}")
+    else:
+        print(f"  wrote findings/{name}")
+    return kept or out
+
+
 def lexical_drift(
     article,
     top_n=20,
@@ -155,6 +191,7 @@ def lexical_drift(
     max_size_ratio=DEFAULT_MAX_SIZE_RATIO,
 ):
     """Compute and persist lexical context for an explicit analysis mode."""
+    analysed_at = dt.datetime.now(dt.timezone.utc).isoformat()
     if mode == "not_applicable":
         out = {
             "article": article,
@@ -162,9 +199,10 @@ def lexical_drift(
             "adequate": False,
             "adequacy_reason": "fresh confirmed revision pair is required",
             "interval_source": None,
+            "analysed_at": analysed_at,
         }
         if persist:
-            config.write_findings(f"{config.slugify(article)}.lexical.json", out)
+            _persist_lexical(article, out, good=False)
         return out
 
     con = duckdb.connect(str(config.DB), read_only=True)
@@ -180,9 +218,10 @@ def lexical_drift(
             "adequate": False,
             "adequacy_reason": "too few snapshots or no confirmed revision pair",
             "interval_source": None,
+            "analysed_at": analysed_at,
         }
         if persist:
-            config.write_findings(f"{config.slugify(article)}.lexical.json", out)
+            _persist_lexical(article, out, good=False)
         return out
 
     before_text = prose_at(win["before_rev"])
@@ -213,6 +252,7 @@ def lexical_drift(
         "overrepresented_after_terms": over_after,
         "underrepresented_after_terms": under_after,
         "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict.",
+        "analysed_at": analysed_at,
     }
 
     print(f"=== L2.5 lexical drift — {article} ===")
@@ -230,7 +270,5 @@ def lexical_drift(
             print(f"    {r['term']:<20} lo={r['log_odds']:>7}  {r['before']} -> {r['after']}")
 
     if persist:
-        slug = config.slugify(article)
-        config.write_findings(f"{slug}.lexical.json", out)
-        print(f"  wrote findings/{slug}.lexical.json")
+        _persist_lexical(article, out, good=adequate)
     return out

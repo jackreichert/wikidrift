@@ -451,6 +451,9 @@ def _export_candidate_pivots(article, confirmation, output, database=None):
     elif confirmation.get("status") == "confirmed":
         pivots, unavailable_pairs, failures = _exact_pivots(article, confirmation, database, prior)
     else:
+        # TODO(keep-last-good): defer retiring old pivots when a valid new "not_confirmed" lands;
+        # today this path records state "none" without rewriting pivots, and the UI treats that as
+        # no rewrite finding.
         return _unavailable_export(
             output,
             article,
@@ -554,6 +557,8 @@ def export_roster(article_sources):
 
 
 def main():
+    # Exit 1 on partial failure: any recorded uncaught article failure, or any article that
+    # failed to refresh while at least one other article succeeded.
     print("exporting L3 pivot timelines + authored diffs (WikiWho)...")
     article_sources = published_article_sources()
     print(f"  export roster: {len(article_sources)} article(s) from profiles and confirmations")
@@ -569,8 +574,19 @@ def main():
             print(f"  diff {article}: not refreshed, previous export kept ({_describe_error(exc)})")
     if failed:
         print(f"  {len(failed)} article(s) failed and kept their last analysis: {', '.join(failed)}")
+    succeeded = {
+        article for article, status in statuses.items()
+        if status.get("state") in {"finding", "none"}
+    }
+    failed_refresh = {
+        article for article, status in statuses.items()
+        if status.get("state") == "unavailable"
+    }
     print("done -> viewer/data/")
+    if failed or (succeeded and failed_refresh):
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

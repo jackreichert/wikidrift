@@ -14,7 +14,10 @@ from unittest import mock
 
 from viewer import export_l3
 
+from wikidrift import l5_factcheck as factcheck_mod
 from wikidrift import l5_framing_lite as fl
+from wikidrift import l5_sources as sources_mod
+from wikidrift import lexical as lexical_mod
 from wikidrift import pipeline
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "viewer"))
@@ -473,6 +476,221 @@ class FramingKeepsLastGoodComparison(unittest.TestCase):
         record = written["Testland.framing.json"]["episodes"][0]
         self.assertEqual(record["analysis_status"], "unavailable")
         self.assertTrue(record["analysed_at"])
+
+
+class OtherLayersKeepLastGoodComparison(unittest.TestCase):
+    WINDOW = {
+        "before_revid": 1, "after_revid": 2, "start": "2020-01-01", "end": "2021-01-01",
+        "after_timestamp": "2021-01-01T00:00:00Z", "pwr_mass": 1, "status": "confirmed",
+    }
+
+    GOOD_LEXICAL = {
+        "article": "Testland", "mode": "pivot_relative", "adequate": True,
+        "span": "2020-01-01 -> 2021-01-01", "js_divergence": 0.2,
+        "before": {"date": "2020-01-01", "rev": 1, "tokens": 100},
+        "after": {"date": "2021-01-01", "rev": 2, "tokens": 120},
+        "overrepresented_after_terms": [{"term": "alpha", "before": 1, "after": 5, "log_odds": 1.2}],
+        "underrepresented_after_terms": [],
+        "analysed_at": PRIOR_STAMP,
+    }
+    GOOD_SOURCES = {
+        "article": "Testland", "span": "2020-01-01 → 2021-01-01",
+        "before": {"date": "2020-01-01", "rev": 1, "refs": 10, "n_domains": 4, "cite_mix": {"news": 50}},
+        "after": {"date": "2021-01-01", "rev": 2, "refs": 12, "n_domains": 5, "cite_mix": {"news": 40}},
+        "added": [{"domain": "example.org", "from": 0, "to": 3}],
+        "dropped": [],
+        "analysed_at": PRIOR_STAMP,
+    }
+    GOOD_FACTCHECK = {
+        "article": "Testland", "asof": "2021-01-01T00:00:00Z", "langs": ["en", "he"],
+        "citation": {"mean_jaccard": 0.5, "domains_per_edition": {"en": 3, "he": 2}},
+        "claim": {"per_edition": {}, "adjudication": [
+            {"question": "Q?", "verdict": "differ", "note": "editions differ"},
+        ]},
+        "diagnostics": {"min_edition_count": 2, "effective_langs": ["en", "he"], "errors": []},
+        "analysed_at": PRIOR_STAMP,
+    }
+
+    def _episode_prior(self, layer, good):
+        window = {k: self.WINDOW[k] for k in (
+            "before_revid", "after_revid", "start", "end", "after_timestamp",
+        )}
+        record = {
+            **good, "episode_id": "1-2", "episode_index": 1, "episode_window": window,
+            "analysis_status": "available",
+        }
+        return {"article": "Testland", "episodes": [record]}
+
+    def _run_episode_failure(self, layer, prior, side_effect):
+        written = {}
+        patches = {
+            "lexical": mock.patch.object(pipeline.lexical, "lexical_drift", side_effect=side_effect),
+            "sources": mock.patch.object(pipeline.l5_sources, "sources_over_time", side_effect=side_effect),
+            "factcheck": mock.patch.object(pipeline.l5_factcheck, "factcheck", side_effect=side_effect),
+        }
+        kwargs = {
+            "lexical": {"lexical_layer": True, "sources": False, "framing": False, "facts": False},
+            "sources": {"lexical_layer": False, "sources": True, "framing": False, "facts": False},
+            "factcheck": {"lexical_layer": False, "sources": False, "framing": False, "facts": True},
+        }
+        with mock.patch.object(pipeline.config, "load_findings", return_value=prior), \
+                mock.patch.object(pipeline.config, "write_findings",
+                                  side_effect=lambda name, obj: written.update({name: obj})), \
+                patches[layer]:
+            pipeline.analyze_confirmed_episodes("Testland", [self.WINDOW], **kwargs[layer])
+        return written[f"Testland.{layer}.json"]
+
+    def test_episode_failure_carries_forward_last_good_lexical(self):
+        artifact = self._run_episode_failure(
+            "lexical", self._episode_prior("lexical", self.GOOD_LEXICAL),
+            ConnectionResetError(104, "Connection reset by peer"),
+        )
+        record = artifact["episodes"][0]
+        self.assertEqual(record["analysis_status"], "available")
+        self.assertEqual(record["js_divergence"], 0.2)
+        self.assertIn("Connection reset by peer", record["last_attempt"]["reason"])
+        self.assertEqual(artifact["analysed_at"], PRIOR_STAMP)
+
+    def test_episode_failure_carries_forward_last_good_sources(self):
+        artifact = self._run_episode_failure(
+            "sources", self._episode_prior("sources", self.GOOD_SOURCES),
+            ConnectionResetError(104, "Connection reset by peer"),
+        )
+        record = artifact["episodes"][0]
+        self.assertEqual(record["analysis_status"], "available")
+        self.assertEqual(record["added"][0]["domain"], "example.org")
+        self.assertIn("Connection reset by peer", record["last_attempt"]["reason"])
+
+    def test_episode_failure_carries_forward_last_good_factcheck(self):
+        artifact = self._run_episode_failure(
+            "factcheck", self._episode_prior("factcheck", self.GOOD_FACTCHECK),
+            ConnectionResetError(104, "Connection reset by peer"),
+        )
+        record = artifact["episodes"][0]
+        self.assertEqual(record["analysis_status"], "available")
+        self.assertEqual(record["claim"]["adjudication"][0]["verdict"], "differ")
+        self.assertIn("Connection reset by peer", record["last_attempt"]["reason"])
+
+    def test_failed_lexical_persist_keeps_prior_and_records_the_attempt(self):
+        with mock.patch.object(lexical_mod.config, "load_findings", return_value=self.GOOD_LEXICAL), \
+                mock.patch.object(lexical_mod.config, "write_findings") as write_findings, \
+                mock.patch.object(lexical_mod.duckdb, "connect", side_effect=RuntimeError("db missing")):
+            # Force the not_applicable persist path which is a non-good write.
+            lexical_mod.lexical_drift("Testland", mode="not_applicable", persist=True)
+        name, written = write_findings.call_args.args
+        self.assertEqual(name, "Testland.lexical.json")
+        self.assertEqual(written["js_divergence"], 0.2)
+        self.assertEqual(written["last_attempt"]["reason"], "fresh confirmed revision pair is required")
+        self.assertTrue(written["last_attempt"]["attempted_at"])
+
+    def test_failed_sources_persist_keeps_prior_and_records_the_attempt(self):
+        with mock.patch.object(sources_mod.config, "load_findings", return_value=self.GOOD_SOURCES), \
+                mock.patch.object(sources_mod.config, "write_findings") as write_findings, \
+                mock.patch.object(sources_mod.duckdb, "connect", side_effect=RuntimeError("db missing")):
+            kept = sources_mod.sources_over_time("Testland", persist=True)
+        name, written = write_findings.call_args.args
+        self.assertEqual(name, "Testland.sources.json")
+        self.assertIs(kept, written)
+        self.assertEqual(written["added"][0]["domain"], "example.org")
+        self.assertIn("db missing", written["last_attempt"]["reason"])
+
+    def test_failed_factcheck_persist_keeps_prior_and_records_the_attempt(self):
+        with mock.patch.object(factcheck_mod, "sitelinks", return_value=("Q1", {"en": "T", "he": "T"})), \
+                mock.patch.object(factcheck_mod, "fetch_asof", side_effect=ConnectionResetError("reset")), \
+                mock.patch.object(factcheck_mod.config, "load_findings", return_value=self.GOOD_FACTCHECK), \
+                mock.patch.object(factcheck_mod.config, "write_findings") as write_findings:
+            factcheck_mod.factcheck("Testland", langs=["en", "he"], persist=True, client=object())
+        name, written = write_findings.call_args.args
+        self.assertEqual(name, "Testland.factcheck.json")
+        self.assertEqual(written["claim"]["adjudication"][0]["verdict"], "differ")
+        self.assertIn("insufficient editions fetched", written["last_attempt"]["reason"])
+
+    def test_lexical_tab_shows_last_analysed_date_and_reason(self):
+        kept = {**self.GOOD_LEXICAL, "last_attempt": {
+            "attempted_at": NEW_STAMP, "reason": "Connection reset by peer",
+        }}
+        block = build._lexical_result(kept)
+        self.assertIn(f"Last analysed {PRIOR_DATE}", block)
+        self.assertIn("Connection reset by peer", block)
+
+    def test_sources_tab_shows_last_analysed_date_and_reason(self):
+        kept = {**self.GOOD_SOURCES, "last_attempt": {
+            "attempted_at": NEW_STAMP, "reason": "wikitext unavailable",
+        }}
+        block = build._sources_result("Testland", kept)
+        self.assertIn(f"Last analysed {PRIOR_DATE}", block)
+        self.assertIn("wikitext unavailable", block)
+
+    def test_factcheck_tab_shows_last_analysed_date_and_reason(self):
+        kept = {**self.GOOD_FACTCHECK, "last_attempt": {
+            "attempted_at": NEW_STAMP, "reason": "insufficient editions fetched",
+        }}
+        block = build._fact_results({"2021-01-01": kept})
+        self.assertIn(f"Last analysed {PRIOR_DATE}", block)
+        self.assertIn("insufficient editions fetched", block)
+
+    def test_successful_lexical_tab_shows_its_date(self):
+        self.assertIn(f"Analysed <b>{PRIOR_DATE}</b>", build._lexical_result(self.GOOD_LEXICAL))
+
+
+class ExportExitsNonZeroOnPartialFailure(unittest.TestCase):
+    def test_main_exits_nonzero_when_at_least_one_article_failed(self):
+        confirmations = {
+            "Alpha": _confirmation("Alpha", _candidate("2020-01-01", 1, 2)),
+            "Omega": _confirmation("Omega", _candidate("2022-01-01", 5, 6)),
+        }
+
+        def load(article):
+            if article == "Alpha":
+                raise TimeoutError("timed out")
+            return confirmations[article]
+
+        with tempfile.TemporaryDirectory() as data_dir, \
+                mock.patch.object(export_l3, "DATA", pathlib.Path(data_dir)), \
+                mock.patch.object(export_l3, "DIFF", {}), \
+                mock.patch.object(export_l3, "published_article_sources",
+                                  return_value={"Alpha": {}, "Omega": {}}), \
+                _export_env(data_dir, confirmations, lambda revision: f"text {revision}"), \
+                mock.patch.object(export_l3.drift, "load_confirmation", side_effect=load):
+            _write_prior(data_dir, "Alpha", _prior_pivot("2020-01-01", 1, 2))
+            code = export_l3.main()
+
+        self.assertEqual(code, 1)
+
+    def test_main_exits_nonzero_when_one_article_fails_to_refresh_while_another_succeeds(self):
+        confirmations = {
+            "Alpha": _confirmation("Alpha", _candidate("2020-01-01", 1, 2)),
+            "Broken": _confirmation("Broken", _candidate("2021-01-01", 3, 4)),
+        }
+
+        def prose(revision):
+            if revision in {3, 4}:
+                raise ConnectionResetError(104, "Connection reset by peer")
+            return f"text {revision}"
+
+        with tempfile.TemporaryDirectory() as data_dir, \
+                mock.patch.object(export_l3, "DATA", pathlib.Path(data_dir)), \
+                mock.patch.object(export_l3, "DIFF", {}), \
+                mock.patch.object(export_l3, "published_article_sources",
+                                  return_value={"Alpha": {}, "Broken": {}}), \
+                _export_env(data_dir, confirmations, prose):
+            _write_prior(data_dir, "Broken", _prior_pivot("2021-01-01", 3, 4))
+            code = export_l3.main()
+
+        self.assertEqual(code, 1)
+
+    def test_main_exits_zero_when_every_article_refreshes(self):
+        confirmations = {
+            "Alpha": _confirmation("Alpha", _candidate("2020-01-01", 1, 2)),
+        }
+        with tempfile.TemporaryDirectory() as data_dir, \
+                mock.patch.object(export_l3, "DATA", pathlib.Path(data_dir)), \
+                mock.patch.object(export_l3, "DIFF", {}), \
+                mock.patch.object(export_l3, "published_article_sources",
+                                  return_value={"Alpha": {}}), \
+                _export_env(data_dir, confirmations, lambda revision: f"text {revision}"):
+            code = export_l3.main()
+        self.assertEqual(code, 0)
 
 
 if __name__ == "__main__":
