@@ -651,9 +651,10 @@ def _fact_results(fcs):
             f'<tr><th scope="row">{esc(q)}</th>{"".join(cells)}</tr>'
             f'<tr class="noterow"><td colspan="{len(times) + 1}" class="muted">{esc(note)}</td></tr>'
         )
+    dating = _analysis_dating(first)
     return (
         f'<h2>Do the languages agree on basic facts?</h2>'
-        f'<p class="lead">{WHAT["facts"]}</p>{summary}'
+        f'<p class="lead">{WHAT["facts"]}</p>{dating}{summary}'
         f'<div class="tablewrap"><table class="grid"><thead><tr><th scope="col">question</th>{thead}</tr>'
         f'</thead><tbody>{"".join(rows)}</tbody></table></div>'
         '<p class="muted">These checks are starting points for a reader. They do not decide who is right.</p>'
@@ -1032,6 +1033,8 @@ def _rewrite_info(article, f):
     status = confirmation.get("status")
     if status == "confirmed":
         return "finding", None
+    # TODO(keep-last-good): defer retiring old pivots when a valid new "not_confirmed" lands;
+    # for now a not_confirmed receipt still resolves to "none" (no rewrite finding).
     if status == "not_confirmed":
         return "none", None
     if status == "unavailable":
@@ -2249,6 +2252,7 @@ def _sources_result(article, src):
     return (
         '<h2>How the footnotes changed</h2>'
         f'<p class="lead">{WHAT["sources"]}</p>'
+        f'{_analysis_dating(src)}'
         f'<p class="brief-sum">Looking at <b>{esc(src.get("span", ""))}</b>: '
         f'<b>{n_add}</b> websites were cited more (or newly), <b>{n_drop}</b> less (or dropped). '
         f'Number of footnotes: {b.get("refs", "—")} → {a.get("refs", "—")}. '
@@ -2351,6 +2355,7 @@ def _lexical_result(lex, confirmation=None):
     return (
         '<h2>Which words grew or shrank?</h2>'
         f'<p class="lead">{WHAT["lexical"]}</p>'
+        f'{_analysis_dating(lex)}'
         f'<p class="brief-sum">Comparing <b>{esc(span)}</b>. '
         f'Rough word count: {b.get("tokens", 0):,} → {a.get("tokens", 0):,}. '
         f'Overall: <b>{esc(lab)}</b>.</p>'
@@ -2474,12 +2479,19 @@ def _temporal_change_cell(before_text, after_text, before_evidence, after_eviden
     )
 
 
-def _framing_dating(fr):
-    date = _stamp_date(fr.get("run_ts") or fr.get("analysed_at"))
-    attempt = fr.get("last_attempt")
+def _analysis_dating(record):
+    """Show Analysed <date>, or Last analysed <date> when a newer run did not replace it."""
+    if not isinstance(record, dict):
+        return ""
+    date = _stamp_date(record.get("run_ts") or record.get("analysed_at") or record.get("asof"))
+    attempt = record.get("last_attempt")
     if isinstance(attempt, dict):
         return _retained_notice({"date": date, "reason": attempt.get("reason") or "no reason was recorded"})
     return _analysed_stamp({"analysed_at": date})
+
+
+def _framing_dating(fr):
+    return _analysis_dating(fr)
 
 
 def framing_lite_block(fr):

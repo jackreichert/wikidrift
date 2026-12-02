@@ -257,41 +257,71 @@ def _episode_artifact(article, records):
     }
 
 
-def _framing_record_failed(record):
-    return (
-        record.get("analysis_status") == "unavailable"
-        or bool(record.get("error"))
-        or record.get("outcome") in {"error", "insufficient"}
-    )
+def _layer_record_failed(layer, record):
+    """Whether this run's episode result should yield to a prior good analysis for *layer*."""
+    if record.get("analysis_status") == "unavailable" or bool(record.get("error")):
+        return True
+    if layer == "framing":
+        return record.get("outcome") in {"error", "insufficient"}
+    if layer == "lexical":
+        return (
+            record.get("adequate") is False
+            or record.get("mode") in {"not_applicable", "insufficient_baseline"}
+        )
+    if layer == "sources":
+        return not (isinstance(record.get("before"), dict) and isinstance(record.get("after"), dict))
+    if layer == "factcheck":
+        diagnostics = record.get("diagnostics") or {}
+        effective = diagnostics.get("effective_langs") or []
+        min_count = diagnostics.get("min_edition_count") or 2
+        if len(effective) < min_count:
+            return True
+        adj = (record.get("claim") or {}).get("adjudication")
+        return adj is None
+    return False
 
 
-def _carry_forward_framing(slug, records):
-    """Keep each event's last good framing when this run could not compare it.
+def _is_good_prior_episode(layer, record):
+    """A saved episode worth keeping: completed for this layer and dated."""
+    if not isinstance(record, dict):
+        return False
+    if record.get("analysis_status") == "unavailable":
+        return False
+    if _layer_record_failed(layer, {**record, "analysis_status": "available"}):
+        return False
+    return bool(record.get("run_ts") or record.get("analysed_at"))
+
+
+def _carry_forward_layer(slug, layer, records):
+    """Keep each event's last good *layer* analysis when this run could not refresh it.
 
     Matches by episode id, so an event that no longer exists (a newer exact result replaced it)
     is dropped while a transient failure keeps its dated comparison plus the reason it was not
     refreshed.
     """
-    prior = config.load_findings(f"{slug}.framing.json")
+    prior = config.load_findings(f"{slug}.{layer}.json")
     prior_by_id = {
         record.get("episode_id"): record
         for record in prior.get("episodes") or []
-        if isinstance(record, dict)
-        and record.get("analysis_status") == "available"
-        and not _framing_record_failed(record)
-        and (record.get("run_ts") or record.get("analysed_at"))
+        if _is_good_prior_episode(layer, record)
     }
     carried = []
     for record in records:
-        previous = prior_by_id.get(record.get("episode_id")) if _framing_record_failed(record) else None
+        previous = prior_by_id.get(record.get("episode_id")) if _layer_record_failed(layer, record) else None
         if previous:
-            reason = record.get("reason") or record.get("error") or record.get("summary") or "no comparison was produced"
+            reason = (
+                record.get("reason")
+                or record.get("error")
+                or record.get("adequacy_reason")
+                or record.get("summary")
+                or "no comparison was produced"
+            )
             previous = {
                 **previous,
                 "last_attempt": {"attempted_at": record.get("analysed_at"), "reason": reason},
             }
             carried.append(previous)
-            print(f"  framing episode {record.get('episode_id')}: kept last good analysis ({reason})")
+            print(f"  {layer} episode {record.get('episode_id')}: kept last good analysis ({reason})")
         else:
             carried.append(record)
     return carried
@@ -384,8 +414,7 @@ def analyze_confirmed_episodes(
     artifacts = {}
     slug = config.slugify(article)
     for layer, records in layer_records.items():
-        if layer == "framing":
-            records = _carry_forward_framing(slug, records)
+        records = _carry_forward_layer(slug, layer, records)
         artifact = _episode_artifact(article, records)
         config.write_findings(f"{slug}.{layer}.json", artifact)
         artifacts[layer] = artifact
