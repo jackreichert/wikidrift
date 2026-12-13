@@ -15,6 +15,7 @@ Descriptive, never a verdict. It does not decide any source is reliable or biase
 what the neutral-mechanism discipline forbids); it makes the composition and its drift legible, and the reader
 judges. Offline but for cheap Action-API content fetches (no WikiWho, no LLM).
 """
+import datetime as dt
 import re
 import time
 
@@ -96,92 +97,138 @@ def _deltas(early, late):
     return added, dropped
 
 
+def _is_good_sources(record):
+    """A saved sources result worth keeping: a dated before/after composition."""
+    if not isinstance(record, dict) or record.get("error"):
+        return False
+    return isinstance(record.get("before"), dict) and isinstance(record.get("after"), dict)
+
+
+def _prior_good_sources(name, attempt):
+    """Return the previously saved good sources result annotated with this failed attempt, else None."""
+    prior = config.load_findings(name)
+    if not _is_good_sources(prior):
+        return None
+    reason = attempt.get("error") or attempt.get("reason") or "no comparison was produced"
+    return {**prior, "last_attempt": {
+        "attempted_at": attempt["analysed_at"], "reason": reason,
+    }}
+
+
+def _persist_sources(article, out, *, good):
+    slug = config.slugify(article)
+    name = f"{slug}.sources.json"
+    kept = None if good else _prior_good_sources(name, out)
+    config.write_findings(name, kept or out)
+    if kept:
+        when = (kept.get("analysed_at") or kept.get("run_ts") or "")[:10] or "an unrecorded date"
+        print(f"  kept last good findings/{name} (analysed {when}); this run: {kept['last_attempt']['reason']}")
+    else:
+        print(f"  wrote findings/{name}")
+    return kept or out
+
+
 def sources_over_time(article, max_snaps=12, persist=True, window=None):
     """Citation-source composition trajectory for one article + growth (first→last and across the L1 pivot).
     Prints a report and writes findings/<slug>.sources.json. Reference-agnostic; no LLM."""
-    con = duckdb.connect(str(config.DB), read_only=True)
-    if window and window.get("status") == "confirmed":
-        snaps = [
-            (window["before_timestamp"][:10], window["before_revid"]),
-            (window["after_timestamp"][:10], window["after_revid"]),
-        ]
-    else:
-        snaps = _snaps(con, article)
-    pivot = None
-    try:                                            # offline L1 pivot (top episode start), if any
-        v = drift.verdict_dict(con, article)
-        if v.get("episodes"):
-            pivot = v["episodes"][0]["start"]
-    except Exception:
-        pass
-    con.close()
-    if not snaps:
-        print(f"  no snapshots for {article}"); return None
-    if window and window.get("status") == "confirmed":
-        pivot = window["start"]
-    elif max_snaps and len(snaps) > max_snaps:      # even-sample to bound Action-API fetches
-        step = len(snaps) / max_snaps
-        idx = sorted({int(i * step) for i in range(max_snaps)} | {len(snaps) - 1})
-        snaps = [snaps[i] for i in idx]
+    analysed_at = dt.datetime.now(dt.timezone.utc).isoformat()
+    try:
+        con = duckdb.connect(str(config.DB), read_only=True)
+        if window and window.get("status") == "confirmed":
+            snaps = [
+                (window["before_timestamp"][:10], window["before_revid"]),
+                (window["after_timestamp"][:10], window["after_revid"]),
+            ]
+        else:
+            snaps = _snaps(con, article)
+        pivot = None
+        try:                                            # offline L1 pivot (top episode start), if any
+            v = drift.verdict_dict(con, article)
+            if v.get("episodes"):
+                pivot = v["episodes"][0]["start"]
+        except Exception:
+            pass
+        con.close()
+        if not snaps:
+            print(f"  no snapshots for {article}")
+            out = {
+                "article": article, "error": "no snapshots", "analysed_at": analysed_at,
+                "reason": "no snapshots",
+            }
+            if persist:
+                _persist_sources(article, out, good=False)
+            return None
+        if window and window.get("status") == "confirmed":
+            pivot = window["start"]
+        elif max_snaps and len(snaps) > max_snaps:      # even-sample to bound Action-API fetches
+            step = len(snaps) / max_snaps
+            idx = sorted({int(i * step) for i in range(max_snaps)} | {len(snaps) - 1})
+            snaps = [snaps[i] for i in idx]
 
-    traj = []
-    for sd, sr in snaps:
-        traj.append((sd, sr, composition(wikitext_at(sr))))
-        time.sleep(0.2)                             # polite to the Action API
-    last_row = traj[-1]
-    now = last_row[2]
+        traj = []
+        for sd, sr in snaps:
+            traj.append((sd, sr, composition(wikitext_at(sr))))
+            time.sleep(0.2)                             # polite to the Action API
+        last_row = traj[-1]
+        now = last_row[2]
 
-    # Anchor to the L1 pivot: compare the state just BEFORE the pivot to now — "what the sourcing changed
-    # from → to, across the pivot". No pivot ⇒ fall back to whole-history first→now (stated as such).
-    if window and window.get("status") == "confirmed":
-        pre_row = traj[0]
-        span = (
-            f"rev {pre_row[1]} → rev {last_row[1]}  "
-            f"(exact confirmation, {pre_row[0]} → {last_row[0]})"
-        )
-    elif pivot:
-        pre_row = max((r for r in traj if r[0] <= pivot), default=traj[0], key=lambda r: r[0])
-        span = f"{pre_row[0]} → {last_row[0]}  (across the L1 pivot ~{pivot})"
-    else:
-        pre_row = traj[0]
-        span = f"{pre_row[0]} → {last_row[0]}  (no L1 pivot — whole history)"
-    pre = pre_row[2]
-    added, dropped = _deltas(pre["domains"], now["domains"])
+        # Anchor to the L1 pivot: compare the state just BEFORE the pivot to now — "what the sourcing changed
+        # from → to, across the pivot". No pivot ⇒ fall back to whole-history first→now (stated as such).
+        if window and window.get("status") == "confirmed":
+            pre_row = traj[0]
+            span = (
+                f"rev {pre_row[1]} → rev {last_row[1]}  "
+                f"(exact confirmation, {pre_row[0]} → {last_row[0]})"
+            )
+        elif pivot:
+            pre_row = max((r for r in traj if r[0] <= pivot), default=traj[0], key=lambda r: r[0])
+            span = f"{pre_row[0]} → {last_row[0]}  (across the L1 pivot ~{pivot})"
+        else:
+            pre_row = traj[0]
+            span = f"{pre_row[0]} → {last_row[0]}  (no L1 pivot — whole history)"
+        pre = pre_row[2]
+        added, dropped = _deltas(pre["domains"], now["domains"])
 
-    def _mix(c):
-        typed = {k: v for k, v in c["cite_types"].items() if k in ("journal", "news", "book", "web", "report", "press")}
-        tot = sum(typed.values()) or 1
-        return {k: round(100 * v / tot) for k, v in sorted(typed.items(), key=lambda x: -x[1])}
+        def _mix(c):
+            typed = {k: v for k, v in c["cite_types"].items() if k in ("journal", "news", "book", "web", "report", "press")}
+            tot = sum(typed.values()) or 1
+            return {k: round(100 * v / tot) for k, v in sorted(typed.items(), key=lambda x: -x[1])}
 
-    print(f"=== L5 #3b — citation-source change, {article} ===")
-    print(f"  {span}")
-    print(f"  refs {pre['refs']} → {now['refs']}    domains {pre['n_domains']} → {now['n_domains']}")
-    print(f"  cite-type mix (% of typed cites):  {_mix(pre)}  →  {_mix(now)}")
-    print("  sources ADDED / grown (from → to):")
-    for d, _dl, e, l in added[:10]:
-        print(f"    {e:>3} → {l:<3}  {d}")
-    print("  sources DROPPED / reduced (from → to):")
-    for d, _dl, e, l in (dropped[:10] or [("(none)", 0, 0, 0)]):
-        print(f"    {e:>3} → {l:<3}  {d}")
-    print("  (the pivot's citation-source change, shown as-is — no source is rated; the reader judges.)")
+        print(f"=== L5 #3b — citation-source change, {article} ===")
+        print(f"  {span}")
+        print(f"  refs {pre['refs']} → {now['refs']}    domains {pre['n_domains']} → {now['n_domains']}")
+        print(f"  cite-type mix (% of typed cites):  {_mix(pre)}  →  {_mix(now)}")
+        print("  sources ADDED / grown (from → to):")
+        for d, _dl, e, l in added[:10]:
+            print(f"    {e:>3} → {l:<3}  {d}")
+        print("  sources DROPPED / reduced (from → to):")
+        for d, _dl, e, l in (dropped[:10] or [("(none)", 0, 0, 0)]):
+            print(f"    {e:>3} → {l:<3}  {d}")
+        print("  (the pivot's citation-source change, shown as-is — no source is rated; the reader judges.)")
 
-    out = {
-        "article": article, "pivot": pivot, "span": span,
-        "mode": "pivot_relative" if window and window.get("status") == "confirmed" else "trajectory",
-        "pivot_window": window,
-        "before": {"date": pre_row[0], "rev": pre_row[1],
-                   "refs": pre["refs"], "n_domains": pre["n_domains"],
-                   "cite_mix": _mix(pre), "domains": pre["domains"]},
-        "after": {"date": last_row[0], "rev": last_row[1],
-                  "refs": now["refs"], "n_domains": now["n_domains"],
-                  "cite_mix": _mix(now), "domains": now["domains"]},
-        "added": [{"domain": d, "from": e, "to": l} for d, dl, e, l in added],
-        "dropped": [{"domain": d, "from": e, "to": l} for d, dl, e, l in dropped],
-        "note": "Reference-agnostic: the article's OWN citation-source change across its L1 pivot, from → to. "
-                "Structural/editor-declared signals only. No source is rated reliable/biased. A LEAD.",
-    }
-    if persist:
-        slug = config.slugify(article)
-        config.write_findings(f"{slug}.sources.json", out)
-        print(f"  wrote findings/{slug}.sources.json")
-    return out
+        out = {
+            "article": article, "pivot": pivot, "span": span,
+            "mode": "pivot_relative" if window and window.get("status") == "confirmed" else "trajectory",
+            "pivot_window": window,
+            "before": {"date": pre_row[0], "rev": pre_row[1],
+                       "refs": pre["refs"], "n_domains": pre["n_domains"],
+                       "cite_mix": _mix(pre), "domains": pre["domains"]},
+            "after": {"date": last_row[0], "rev": last_row[1],
+                      "refs": now["refs"], "n_domains": now["n_domains"],
+                      "cite_mix": _mix(now), "domains": now["domains"]},
+            "added": [{"domain": d, "from": e, "to": l} for d, dl, e, l in added],
+            "dropped": [{"domain": d, "from": e, "to": l} for d, dl, e, l in dropped],
+            "note": "Reference-agnostic: the article's OWN citation-source change across its L1 pivot, from → to. "
+                    "Structural/editor-declared signals only. No source is rated reliable/biased. A LEAD.",
+            "analysed_at": analysed_at,
+        }
+        if persist:
+            _persist_sources(article, out, good=True)
+        return out
+    except Exception as exc:  # noqa: BLE001 — keep the last good composition when a fetch fails
+        if not persist:
+            raise
+        out = {"article": article, "error": str(exc), "analysed_at": analysed_at, "reason": str(exc)}
+        print(f"  sources {article}: failed ({exc})")
+        kept = _persist_sources(article, out, good=False)
+        return kept if _is_good_sources(kept) else None

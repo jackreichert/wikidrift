@@ -12,6 +12,8 @@ as-of aware (the temporal analogue of #1's pivot-relative mode):
 A CONTRADICT verdict is a LEAD for a researcher, never a verdict. Needs an LLM key (default Anthropic;
 pick a cheaper/local backend via --provider/--model/--base-url or WIKIDRIFT_LLM_* env — see llm.py).
 """
+import datetime as dt
+
 from . import config
 from .l5_crosslingual import SLATE, _select_established_langs, fetch_asof, sitelinks
 
@@ -217,11 +219,59 @@ def _resolve_requested_langs(user_langs, links, article=None):
     return _select_established_langs(links, max_langs=50, pinned=SLATE.get(article) if article else None), True
 
 
+def _is_good_factcheck(record):
+    """A saved factcheck worth keeping: enough editions were fetched to compare."""
+    if not isinstance(record, dict) or record.get("error"):
+        return False
+    diagnostics = record.get("diagnostics") or {}
+    effective = diagnostics.get("effective_langs") or []
+    min_count = diagnostics.get("min_edition_count") or MIN_EDITION_COUNT
+    return len(effective) >= min_count
+
+
+def _prior_good_factcheck(name, attempt):
+    """Return the previously saved good factcheck annotated with this failed attempt, else None."""
+    prior = config.load_findings(name)
+    if not _is_good_factcheck(prior):
+        return None
+    diagnostics = attempt.get("diagnostics") or {}
+    errors = diagnostics.get("errors") or []
+    adj = (attempt.get("claim") or {}).get("adjudication") or []
+    insuf_notes = [
+        item.get("note") for item in adj
+        if item.get("verdict") == "insufficient" and item.get("note")
+    ]
+    reason = (
+        attempt.get("reason")
+        or (insuf_notes[0] if insuf_notes else None)
+        or (errors[-1].get("error") if errors else None)
+        or attempt.get("error")
+        or "no comparison was produced"
+    )
+    return {**prior, "last_attempt": {
+        "attempted_at": attempt["analysed_at"], "reason": reason,
+    }}
+
+
+def _persist_factcheck(article, ts, res, *, good):
+    slug = config.slugify(article) + (f".asof-{ts[:10]}" if ts else "")
+    name = f"{slug}.factcheck.json"
+    kept = None if good else _prior_good_factcheck(name, res)
+    config.write_findings(name, kept or res)
+    if kept:
+        when = (kept.get("analysed_at") or kept.get("run_ts") or "")[:10] or "an unrecorded date"
+        print(f"  kept last good findings/{name} (analysed {when}); this run: {kept['last_attempt']['reason']}")
+    else:
+        print(f"  wrote findings/{name}")
+    return kept or res
+
+
 def factcheck(article, langs=None, ts=None, persist=True, provider=None, model=None, base_url=None,
               client=None, context=None, max_langs=None):
     """Cross-edition citation + claim divergence for one article (as-of aware). Print + return.
     Persists a viewer-shaped findings file unless persist=False (tests). `client` is the injectable LLM
     port — built from provider/model/base_url when None (CLI path), injected by the pipeline."""
+    analysed_at = dt.datetime.now(dt.timezone.utc).isoformat()
     _, links = sitelinks(article, None)
     requested_langs, auto_selected = _resolve_requested_langs(list(langs) if langs else None, links, article)
     langs = _cap_langs(requested_langs, max_langs)
@@ -276,10 +326,11 @@ def factcheck(article, langs=None, ts=None, persist=True, provider=None, model=N
                 "effective_langs": ok_langs,
                 "errors": errors,
             },
+            "reason": note,
+            "analysed_at": analysed_at,
         }
         if persist:
-            slug = config.slugify(article) + (f".asof-{ts[:10]}" if ts else "")
-            config.write_findings(f"{slug}.factcheck.json", res)
+            _persist_factcheck(article, ts, res, good=False)
         return res
 
     pairs = [(ok_langs[i], ok_langs[j]) for i in range(len(ok_langs)) for j in range(i + 1, len(ok_langs))]
@@ -348,8 +399,9 @@ def factcheck(article, langs=None, ts=None, persist=True, provider=None, model=N
             "effective_langs": claim_langs,
             "errors": errors,
         },
+        "analysed_at": analysed_at,
     }
+    good = _is_good_factcheck(res)
     if persist:
-        slug = config.slugify(article) + (f".asof-{ts[:10]}" if ts else "")
-        config.write_findings(f"{slug}.factcheck.json", res)
+        _persist_factcheck(article, ts, res, good=good)
     return res
