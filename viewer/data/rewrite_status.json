@@ -73,8 +73,8 @@
     "reason": "stale exact confirmation"
   },
   "ExxonMobil": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Falun Gong": {
     "state": "unavailable",
@@ -97,8 +97,8 @@
     "reason": "artifact withheld: stable endpoint receipt is missing"
   },
   "Genetically modified food controversies": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Genocide of indigenous peoples": {
     "state": "unavailable",
@@ -114,15 +114,15 @@
   },
   "Holodomor": {
     "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "reason": "loaded 21 of 22 expected snapshots"
   },
   "Ilhan Omar": {
     "state": "unavailable",
     "reason": "artifact withheld: stable endpoint receipt is missing"
   },
   "Islam": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Israeli–Palestinian conflict": {
     "state": "unavailable",
@@ -137,8 +137,8 @@
     "reason": "artifact withheld: stable endpoint receipt is missing"
   },
   "Jeremy Corbyn": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Jupiter": {
     "state": "unavailable",
@@ -149,8 +149,8 @@
     "reason": "stale exact confirmation"
   },
   "Luiz Inácio Lula da Silva": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Marjorie Taylor Greene": {
     "state": "unavailable",
@@ -165,16 +165,16 @@
     "reason": "stale exact confirmation"
   },
   "Nakba": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Naliboki massacre": {
     "state": "unavailable",
     "reason": "artifact withheld: stable endpoint receipt is missing"
   },
   "Narendra Modi": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Nuclear power debate": {
     "state": "unavailable",
@@ -198,7 +198,7 @@
   },
   "Pythagorean theorem": {
     "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "reason": "loaded 50 of 52 expected snapshots"
   },
   "Racial conceptions of Jewish identity in Zionism": {
     "state": "unavailable",
@@ -210,7 +210,7 @@
   },
   "Rahul Gandhi": {
     "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "reason": "loaded 45 of 46 expected snapshots"
   },
   "Republican Party (United States)": {
     "state": "unavailable",
@@ -225,28 +225,28 @@
     "reason": "artifact withheld: stable endpoint receipt is missing"
   },
   "Russo-Ukrainian war (2022–present)": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Scientology": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Socialism": {
     "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "reason": "loaded 24 of 25 expected snapshots"
   },
   "Ted Cruz": {
     "state": "unavailable",
     "reason": "stale exact confirmation"
   },
   "Tesla, Inc.": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "The Troubles": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "UNRWA": {
     "state": "unavailable",
@@ -277,8 +277,8 @@
     "reason": "stale exact confirmation"
   },
   "Winston Churchill": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "candidate redlines available"
   },
   "Xi Jinping": {
     "state": "unavailable",

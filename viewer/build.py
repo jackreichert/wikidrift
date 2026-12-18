@@ -2695,9 +2695,9 @@ def article_page(article, f, categories=None):
     if confirmation:
         rewrite_html = confirmation_section(confirmation, pv, slugify(article))
         if retained:
+            # Keep the prior date and reason. Do not link redline pages left on disk:
+            # a withheld or stale verdict is not a current finding.
             rewrite_html += _retained_notice(retained)
-            if confirmation.get("status") == "unavailable":
-                rewrite_html += render_pivots(pv, slugify(article))
         panels.append(("Rewrite", rewrite_html, "diff"))
     elif pv:
         chart = _interval_profile_chart({"coarse_verdict": "PIVOT?", "status": "candidate"})
