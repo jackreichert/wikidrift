@@ -2494,7 +2494,26 @@ def _framing_dating(fr):
     return _analysis_dating(fr)
 
 
-def framing_lite_block(fr):
+def _rewrite_confirms_window(confirmation, pivot):
+    """Whether the current rewrite receipt confirms this framing window.
+
+    None means no receipt was passed, so the stored framing mode still chooses the label.
+    """
+    if confirmation is None:
+        return None
+    if confirmation.get("status") != "confirmed":
+        return False
+    start = str(pivot.get("start") or "")[:10]
+    end = str(pivot.get("end") or "")[:10]
+    for episode in confirmation.get("confirmed_episodes") or []:
+        episode_start = str(episode.get("candidate_start") or "")[:10]
+        episode_end = str(episode.get("candidate_end") or "")[:10]
+        if episode_start == start and episode_end == end:
+            return True
+    return False
+
+
+def framing_lite_block(fr, confirmation=None):
     """Extra cross-language opening comparisons (when present)."""
     if not fr:
         return ""
@@ -2506,7 +2525,11 @@ def framing_lite_block(fr):
     temporal = mode in ("candidate_relative", "pivot_relative")
     pivot_note = ""
     if pivot:
-        window_label = "confirmed rewrite" if mode == "pivot_relative" else "L1 candidate window"
+        confirms = _rewrite_confirms_window(confirmation, pivot)
+        if confirms is False:
+            window_label = "L1 candidate window"
+        else:
+            window_label = "confirmed rewrite" if mode == "pivot_relative" else "L1 candidate window"
         pivot_note = (
             f'<p class="muted">Compared matched historical lead revisions at the endpoints of the '
             f'{window_label} from {esc(pivot.get("start", "?"))} to {esc(pivot.get("end", "?"))}.</p>'
@@ -2627,14 +2650,17 @@ def framing_lite_block(fr):
 def framing_tab(article, f):
     """Render the current cross-language lead comparison when available."""
     fr = f.framings.get(article)
+    confirmation = f.confirmations.get(article)
     records = fr.get("episodes") if isinstance(fr, dict) and isinstance(fr.get("episodes"), list) else None
     if records:
         if not any(record.get("analysis_status") == "available" for record in records):
             return ""
-        return _episode_analysis_section(records, "framing", framing_lite_block)
+        return _episode_analysis_section(
+            records, "framing", lambda record: framing_lite_block(record, confirmation),
+        )
     if not _framing_result_available(fr):
         return ""
-    return framing_lite_block(fr)
+    return framing_lite_block(fr, confirmation)
 
 
 def _layer_flags(article, f):

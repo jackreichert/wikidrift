@@ -12,8 +12,9 @@
     "reason": "artifact withheld: current endpoint is unstable"
   },
   "Bar Kokhba Revolt": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "candidate redlines available",
+    "analysed_at": "2026-12-13T23:00:37Z"
   },
   "Boris Johnson": {
     "state": "finding",

@@ -1299,6 +1299,38 @@ class ArticlePageRendering(unittest.TestCase):
         self.assertIn("oldid=112", out)
         self.assertNotIn("L1 candidate window", out)
 
+    def test_stale_confirmed_framing_label_follows_current_rewrite(self):
+        framing = {
+            "mode": "pivot_relative",
+            "pivot_window": {
+                "start": "2025-01-01", "end": "2026-07-01",
+                "status": "confirmed",
+            },
+            "editions_compared": ["en"],
+            "divergences": [],
+        }
+        withheld = {
+            "status": "unavailable",
+            "reason": "artifact withheld: stable endpoint receipt is missing",
+            "confirmed_episodes": [],
+        }
+
+        out = build.framing_lite_block(framing, withheld)
+
+        self.assertIn("L1 candidate window", out)
+        self.assertIn("from 2025-01-01 to 2026-07-01", out)
+        self.assertNotIn("confirmed rewrite", out)
+
+        confirmed = {
+            "status": "confirmed",
+            "confirmed_episodes": [{
+                "candidate_start": "2025-01-01",
+                "candidate_end": "2026-07-01",
+            }],
+        }
+        shown = build.framing_lite_block(framing, confirmed)
+        self.assertIn("endpoints of the confirmed rewrite", shown)
+
     def test_temporal_framing_collapses_identical_before_after(self):
         framing = {
             "mode": "pivot_relative",
