@@ -335,8 +335,9 @@ class DatedStaleResultIsLabelled(unittest.TestCase):
 
         self.assertIn(f"Last analysed {PRIOR_DATE}", page)
         self.assertIn("A newer run did not replace it: stale exact confirmation", page)
-        self.assertIn("Which candidate rewrite windows stood out?", page)
-        self.assertIn("2024-01-01", page)
+        self.assertIn("Rewrite analysis needs refresh", page)
+        self.assertNotIn("Which candidate rewrite windows stood out?", page)
+        self.assertNotIn(".p0.html", page)
         self.assertNotIn("No candidate rewrite window was confirmed", page)
 
     def test_withheld_receipt_keeps_feature_visible_with_the_withholding_reason(self):

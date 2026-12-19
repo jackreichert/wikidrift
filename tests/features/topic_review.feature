@@ -362,7 +362,7 @@ Feature: Reviewing a topic on its article page
         | stale exact confirmation                              |
         | artifact withheld: stable endpoint receipt is missing |
 
-    @bug @smell_framing_mode_mismatch
+    @smell_framing_mode_mismatch
     Scenario Outline: Pivot-relative framing needs a confirmed rewrite
       Given a pivot_relative framing artifact
       And the exact result is <result>
@@ -374,7 +374,7 @@ Feature: Reviewing a topic on its article page
         | not_confirmed with a rejected candidate   |
         | not_confirmed after a healthy coarse scan |
 
-    @bug @smell_framing_mode_mismatch
+    @smell_framing_mode_mismatch
     Scenario: Pivot-relative framing for a different window than any confirmed episode is not confirmed
       Given a pivot_relative framing artifact for the window 2015-01-01 to 2016-01-01
       And the exact confirmation confirms only the window 2010-01-01 to 2011-01-01
