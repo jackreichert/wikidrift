@@ -312,7 +312,8 @@ def _check_framing_agreement(rewrite: str, framing: str) -> Item:
     windows = CONFIRMED_WINDOW_RE.findall(framing)
     if not windows:
         return _item("rewrite.framing_agreement", True, "Framing does not cite a confirmed rewrite window.")
-    shows_episode = "confirmed rewrite episode" in rewrite.lower() or "Confirmed candidate window" in rewrite
+    visible = visible_text(rewrite).lower()
+    shows_episode = "confirmed rewrite episode" in visible or "confirmed candidate window" in visible
     cited = ", ".join(f"{start} → {end}" for start, end in windows)
     if not shows_episode:
         page_heading = heading(rewrite) or "(no Rewrite heading)"
@@ -341,7 +342,8 @@ def _check_saved_confirmation(stem: str, rewrite: str) -> Item:
             True,
             f"Saved confirmation status is {saved.get('status')!r}.",
         )
-    if "confirmed rewrite episode" in rewrite.lower() or "Confirmed candidate window" in rewrite:
+    visible = visible_text(rewrite).lower()
+    if "confirmed rewrite episode" in visible or "confirmed candidate window" in visible:
         return _item("rewrite.saved_confirmation", True, "Rewrite shows the saved confirmed episode.")
     withheld = (
         "Exact rewrite verdict is withheld" in rewrite

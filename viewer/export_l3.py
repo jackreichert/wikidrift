@@ -313,6 +313,18 @@ def _candidate_pivot(article, candidate, authors):
         return None, pair
     before_tokens, after_tokens = _authorship_for(article, before_revid, after_revid)
     decision = candidate.get("decision") or "rejected"
+    kind = config.unnamed_rewrite_kind(candidate)
+    if kind == "spread":
+        status = "confirmed_distributed"
+        decision = "confirmed_distributed"
+    elif kind == "too_short":
+        status = "confirmed_unnamed"
+        decision = "confirmed_unnamed"
+    elif decision == "confirmed":
+        status = "confirmed"
+    else:
+        status = "rejected"
+    unnamed = status in {"confirmed_distributed", "confirmed_unnamed"}
     return {
         "start": candidate.get("candidate_start"),
         "end": candidate.get("candidate_end"),
@@ -320,9 +332,11 @@ def _candidate_pivot(article, candidate, authors):
         "pwr_mass": candidate.get("pwr_mass"),
         "before_rev": before_revid,
         "after_rev": after_revid,
-        "status": "confirmed" if decision == "confirmed" else "rejected",
+        "status": status,
         "decision": decision,
-        "rejection_reason": candidate.get("rejection_reason"),
+        "rejection_reason": None if unnamed else candidate.get("rejection_reason"),
+        "localisation_failure": candidate.get("localisation_failure"),
+        "exact_pair_drop": candidate.get("exact_pair_drop"),
         "durable_spine_drop": candidate.get("durable_spine_drop"),
         "metric": "persistence_weighted_loss",
         "before_text": before_text,

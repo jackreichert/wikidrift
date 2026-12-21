@@ -22,7 +22,12 @@ import duckdb
 import markdown as _md
 
 from wikidrift import pipeline, trust
-from wikidrift.config import ELEVATED, MIN_COARSE_SPAN_SECONDS, MIN_PAIR_DROP_SHARE
+from wikidrift.config import (
+    ELEVATED,
+    MIN_COARSE_SPAN_SECONDS,
+    MIN_PAIR_DROP_SHARE,
+    unnamed_rewrite_kind,
+)
 from wikidrift.corpus import Corpus
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -938,15 +943,55 @@ def _pivot_page_dating(pivot, pv, retained):
     return _analysed_stamp({"analysed_at": pivot.get("analysed_at") or (pv or {}).get("analysed_at")})
 
 
-def pivot_page(article, p, i, pv=None, retained=None):
+def _record_display_status(record, fallback):
+    """Map a receipt to the redline title. Endpoint pairs stay confirmed, with their own label."""
+    kind = unnamed_rewrite_kind(record)
+    if kind == "spread":
+        return "confirmed_distributed"
+    if kind == "too_short":
+        return "confirmed_unnamed"
+    decision = record.get("decision") or record.get("status")
+    if kind == "endpoints" and decision in {None, "confirmed"}:
+        return "confirmed_endpoints"
+    return decision or fallback
+
+
+def _pivot_display_status(pivot, confirmation):
+    """Prefer the current receipt when a saved redline still says the window was rejected."""
+    window = (pivot.get("start"), pivot.get("end"))
+    if confirmation and confirmation.get("status") != "unavailable":
+        for candidate in confirmation.get("evaluated_candidates") or []:
+            if (candidate.get("candidate_start"), candidate.get("candidate_end")) == window:
+                return _record_display_status(candidate, _pivot_status(pivot))
+        for episode in _display_episodes(confirmation):
+            if (episode.get("candidate_start"), episode.get("candidate_end")) == window:
+                return _record_display_status(episode, _pivot_status(pivot))
+    return _record_display_status(pivot, _pivot_status(pivot))
+
+
+def pivot_page(article, p, i, pv=None, retained=None, confirmation=None):
     slug = slugify(article)
-    status = _pivot_status(p)
+    status = _pivot_display_status(p, confirmation)
     title = {
         "confirmed": "Confirmed candidate redline",
+        "confirmed_distributed": "Confirmed rewrite, spread across the window",
+        "confirmed_unnamed": "Confirmed rewrite; the sharpest edit is too short to name",
+        "confirmed_endpoints": "Confirmed rewrite, compared at the two ends",
         "rejected": "Rejected candidate redline",
     }.get(status, "Candidate redline")
     exact_status = {
         "confirmed": "Exact checking confirmed a rewrite within this broad window",
+        "confirmed_distributed": (
+            "Exact checking confirmed a rewrite spread across this window. "
+            "No single edit carries enough of the drop to be the event"
+        ),
+        "confirmed_unnamed": (
+            "Exact checking confirmed a rewrite in this window. "
+            "The sharpest edit is shorter than five minutes, so it is not named as the event"
+        ),
+        "confirmed_endpoints": (
+            "Exact checking compared the two ends of this window. That comparison is not one edit"
+        ),
         "rejected": "Exact checking rejected this candidate",
     }.get(status, "Exact decision unavailable")
     body = (
@@ -1164,20 +1209,152 @@ def _lex_label(jsd):
     return None
 
 
+def _merge_pair_measurement(episode, candidate):
+    """Copy pair measurements onto an episode so a saved confirmation can be re-read."""
+    merged = dict(episode)
+    if not candidate:
+        return merged
+    for key in (
+        "exact_pair_drop", "pair_drop", "durable_spine_drop", "interval_drop",
+        "exact_before_timestamp", "exact_after_timestamp", "localisation_failure",
+    ):
+        if merged.get(key) is None and candidate.get(key) is not None:
+            merged[key] = candidate[key]
+    if not merged.get("before_timestamp") and candidate.get("exact_before_timestamp"):
+        merged["before_timestamp"] = candidate["exact_before_timestamp"]
+    if not merged.get("after_timestamp") and candidate.get("exact_after_timestamp"):
+        merged["after_timestamp"] = candidate["exact_after_timestamp"]
+    return merged
+
+
+def _present_episode(episode, candidate=None):
+    """Apply the display-time naming rule without rewriting the saved receipt."""
+    merged = _merge_pair_measurement(episode, candidate)
+    if not merged.get("status") and not merged.get("decision"):
+        merged["status"] = "confirmed"
+    kind = unnamed_rewrite_kind(merged)
+    if kind == "spread":
+        merged["status"] = "confirmed_distributed"
+        merged["localisation_failure"] = merged.get("localisation_failure") or "pair_share"
+    elif kind == "too_short":
+        merged["status"] = "confirmed_unnamed"
+        merged["localisation_failure"] = merged.get("localisation_failure") or "pair_span"
+    elif kind == "endpoints":
+        merged["naming"] = "endpoints"
+    return merged
+
+
+def _episode_from_candidate(candidate, kind):
+    return _present_episode({
+        "candidate_start": candidate.get("candidate_start"),
+        "candidate_end": candidate.get("candidate_end"),
+        "durable_spine_drop": candidate.get("durable_spine_drop"),
+        "exact_pair_drop": candidate.get("exact_pair_drop"),
+        "pwr_mass": candidate.get("pwr_mass"),
+        "peak_pct": candidate.get("peak_pct"),
+        "status": "confirmed_distributed" if kind == "spread" else "confirmed_unnamed",
+        "localisation_failure": "pair_share" if kind == "spread" else "pair_span",
+        "source": candidate.get("source"),
+        "before_timestamp": candidate.get("exact_before_timestamp"),
+        "after_timestamp": candidate.get("exact_after_timestamp"),
+        "exact_before_timestamp": candidate.get("exact_before_timestamp"),
+        "exact_after_timestamp": candidate.get("exact_after_timestamp"),
+    })
+
+
+def _display_episodes(confirmation):
+    """Confirmed episodes, including unnamed windows saved under the old rejection label.
+
+    A withheld receipt keeps its stored episodes only. Promoting a candidate there would
+    publish a verdict the trust check removed. A low share says the rewrite is spread
+    across the window. A high share under five minutes confirms the window and does not
+    name the edit. Neither case is invented when the pair drop was not measured on a
+    receipt that was never confirmed.
+    """
+    if not confirmation or confirmation.get("status") == "unavailable":
+        return list((confirmation or {}).get("confirmed_episodes") or [])
+    by_window = {}
+    for candidate in confirmation.get("evaluated_candidates") or []:
+        window = (candidate.get("candidate_start"), candidate.get("candidate_end"))
+        by_window.setdefault(window, candidate)
+    episodes = []
+    seen = set()
+    for episode in confirmation.get("confirmed_episodes") or []:
+        window = (episode.get("candidate_start"), episode.get("candidate_end"))
+        seen.add(window)
+        episodes.append(_present_episode(episode, by_window.get(window)))
+    for candidate in confirmation.get("evaluated_candidates") or []:
+        window = (candidate.get("candidate_start"), candidate.get("candidate_end"))
+        if window in seen:
+            continue
+        kind = unnamed_rewrite_kind(candidate)
+        if kind not in {"spread", "too_short"}:
+            continue
+        seen.add(window)
+        episodes.append(_episode_from_candidate(candidate, kind))
+    return episodes
+
+
+def _episode_kind(episode):
+    if episode.get("status") == "confirmed_distributed" or episode.get("naming") == "spread":
+        measured = unnamed_rewrite_kind(episode)
+        return measured or "spread"
+    if episode.get("status") == "confirmed_unnamed":
+        measured = unnamed_rewrite_kind(episode)
+        return measured or "too_short"
+    if episode.get("naming") == "endpoints":
+        return "endpoints"
+    return unnamed_rewrite_kind(episode)
+
+
+def _episode_is_distributed(episode):
+    return _episode_kind(episode) == "spread"
+
+
+def _chart_decision(record):
+    """Chart label for one candidate or episode. Endpoints stay a confirmed window."""
+    kind = unnamed_rewrite_kind(record)
+    if record.get("status") in {"confirmed_distributed", "confirmed_unnamed"}:
+        kind = _episode_kind(record)
+    if kind == "spread":
+        return "confirmed_distributed"
+    if kind == "too_short":
+        return "confirmed_unnamed"
+    return record.get("decision") or record.get("status")
+
+
+def _window_counts_as_confirmed(item):
+    if unnamed_rewrite_kind(item) in {"spread", "too_short"}:
+        return True
+    return item.get("decision") in {"confirmed", "confirmed_distributed", "confirmed_unnamed"}
+
+
+def _unnamed_suffix(episode):
+    kind = _episode_kind(episode)
+    if kind == "spread":
+        return ", spread across the window"
+    if kind == "too_short":
+        return ", and the sharpest edit is too short to name"
+    return ""
+
+
 def headline(article, f):
     """One-sentence plain-language lead for index cards and article intros."""
     bits = []
     confirmation = f.confirmations.get(article) or {}
-    confirmed_episodes = confirmation.get("confirmed_episodes") or []
+    confirmed_episodes = _display_episodes(confirmation)
     retained = _retained_analysis(article, f) if confirmation.get("status") == "unavailable" else None
     top = _top_pivot(article, f) if retained or not confirmation else None
     if confirmed_episodes:
         strongest = max(confirmed_episodes, key=lambda episode: episode.get("pwr_mass") or 0)
         count = len(confirmed_episodes)
         drop = 100 * (strongest.get("durable_spine_drop") or 0)
+        shown = f"{drop:.1f}"
+        article_word = "an" if int(shown.split(".", 1)[0]) in {8, 11, 18} or shown.startswith("8") else "a"
+        spread = _unnamed_suffix(strongest)
         bits.append(
             f"{count} confirmed rewrite episode{'s' if count != 1 else ''}; "
-            f"the largest by persistence-weighted mass had a {drop:.1f}% durable-spine drop"
+            f"the largest by persistence-weighted mass had {article_word} {shown}% durable-spine drop{spread}"
         )
     elif top:
         pct = top.get("peak_pct")
@@ -1306,15 +1483,15 @@ def wiki_en_url(article):
 
 
 def _signal_cards(article, f):
-    """Story-first cards for the Overview briefing."""
-    cards = []
+    """Story-first cards for the Overview briefing, keyed by the layer that owns them."""
+    cards = {}
     confirmation = f.confirmations.get(article) or {}
-    confirmed_episodes = confirmation.get("confirmed_episodes") or []
+    confirmed_episodes = _display_episodes(confirmation)
     retained = _retained_analysis(article, f) if confirmation.get("status") == "unavailable" else None
     top = _top_pivot(article, f) if retained or not confirmation else None
     pivs = (f.pivots.get(article) or {}).get("pivots") or [] if retained or not confirmation else []
     if retained and top:
-        cards.append(
+        cards["rewrite"] = (
             f'<div class="signal-card hot">'
             f'<div class="signal-label">Rewrite ({esc(_last_analysed_phrase(retained["date"]))})</div>'
             f'<div class="signal-value">{esc(top.get("start", "?"))} → {esc(top.get("end", "?"))}</div>'
@@ -1324,12 +1501,13 @@ def _signal_cards(article, f):
     elif confirmed_episodes:
         strongest = max(confirmed_episodes, key=lambda episode: episode.get("pwr_mass") or 0)
         drop = 100 * (strongest.get("durable_spine_drop") or 0)
-        cards.append(
+        spread = _unnamed_suffix(strongest)
+        cards["rewrite"] = (
             f'<div class="signal-card hot">'
             f'<div class="signal-label">Confirmed rewrite episodes</div>'
             f'<div class="signal-value">{len(confirmed_episodes)} confirmed</div>'
             f'<p class="signal-note">Largest by persistence-weighted mass: {drop:.1f}% '
-            f'durable-spine drop. See <a href="#diff">Rewrite</a> for exact revision receipts.</p></div>'
+            f'durable-spine drop{spread}. See <a href="#diff">Rewrite</a> for the receipts.</p></div>'
         )
     elif top:
         pct = top.get("peak_pct")
@@ -1343,7 +1521,7 @@ def _signal_cards(article, f):
                 f'<span>{esc(_pwr_read(p.get("peak_pct")))}</span></li>'
                 for i, p in enumerate(pivs)
             )
-            cards.append(
+            cards["rewrite"] = (
                 f'<div class="signal-card hot">'
                 f'<div class="signal-label">Candidate rewrite windows</div>'
                 f'<div class="signal-value">{n} candidate windows</div>'
@@ -1352,7 +1530,7 @@ def _signal_cards(article, f):
                 f'<a href="#diff">Rewrite</a> for the full list.</p></div>'
             )
         else:
-            cards.append(
+            cards["rewrite"] = (
                 f'<div class="signal-card hot">'
                 f'<div class="signal-label">{"Confirmed rewrite" if status == "confirmed" else "Candidate rewrite window"}</div>'
                 f'<div class="signal-value">{esc(top.get("start", "?"))} → {esc(top.get("end", "?"))}</div>'
@@ -1362,7 +1540,7 @@ def _signal_cards(article, f):
     elif article in f.diffs:
         d = f.diffs[article]
         when = (d.get("before") or {}).get("date") or "a past version"
-        cards.append(
+        cards["rewrite"] = (
             f'<div class="signal-card hot">'
             f'<div class="signal-label">Version comparison</div>'
             f'<div class="signal-value">{esc(when)} → today</div>'
@@ -1371,7 +1549,7 @@ def _signal_cards(article, f):
         )
     elif _rewrite_state(article, f) == "none":
         exact_rejection = confirmation.get("status") == "not_confirmed"
-        cards.append(
+        cards["rewrite"] = (
             f'<div class="signal-card cool">'
             f'<div class="signal-label">Rewrite scan</div>'
             f'<div class="signal-value">No candidate window {"confirmed" if exact_rejection else "found"}</div>'
@@ -1381,7 +1559,7 @@ def _signal_cards(article, f):
         )
     else:
         unavailable_title, unavailable_note = _unavailable_rewrite_copy(_rewrite_info(article, f)[1])
-        cards.append(
+        cards["rewrite"] = (
             f'<div class="signal-card cool">'
             f'<div class="signal-label">Rewrite</div>'
             f'<div class="signal-value">{esc(unavailable_title)}</div>'
@@ -1392,7 +1570,7 @@ def _signal_cards(article, f):
     if article in f.lexical:
         lab = _lex_label(jsd) or "wording barely shifted"
         hot = jsd >= 0.15
-        cards.append(
+        cards["wording"] = (
             f'<div class="signal-card {"hot" if hot else "cool"}">'
             f'<div class="signal-label">Wording</div>'
             f'<div class="signal-value">{esc(lab)}</div>'
@@ -1404,7 +1582,7 @@ def _signal_cards(article, f):
     if src:
         n_add, n_drop = len(src.get("added") or []), len(src.get("dropped") or [])
         b, a = src.get("before") or {}, src.get("after") or {}
-        cards.append(
+        cards["footnotes"] = (
             f'<div class="signal-card {"hot" if (n_add + n_drop) >= 10 else "cool"}">'
             f'<div class="signal-label">Footnotes</div>'
             f'<div class="signal-value">{n_add} sites grew · {n_drop} shrank</div>'
@@ -1418,7 +1596,7 @@ def _signal_cards(article, f):
     if n_tot:
         n_contra = fact_counts.get("contradict", 0)
         fact_val = _fact_read(fact_counts)
-        cards.append(
+        cards["facts"] = (
             f'<div class="signal-card {"hot" if n_contra else "cool"}">'
             f'<div class="signal-label">Basic facts across languages</div>'
             f'<div class="signal-value">{esc(fact_val)}</div>'
@@ -1430,7 +1608,7 @@ def _signal_cards(article, f):
     divs = _framing_divergences(fr)
     if divs:
         n_c = sum(1 for d in divs if d.get("verdict") == "contradict")
-        cards.append(
+        cards["openings"] = (
             f'<div class="signal-card hot">'
             f'<div class="signal-label">How openings sound</div>'
             f'<div class="signal-value">{len(divs)} clear differences'
@@ -1439,33 +1617,191 @@ def _signal_cards(article, f):
             f'See <a href="#framing">Framing</a>.</p></div>'
         )
 
-    return f'<div class="signal-grid">{"".join(cards)}</div>' if cards else ""
+    return cards
+
+
+def _signal_grid(html):
+    if not html:
+        return ""
+    return f'<div class="signal-grid">{html}</div>'
+
+
+def _analysis_layer(layer_id, number, name, question, state, body):
+    state_class = "ran" if state == "Ran" else "missing"
+    return (
+        f'<li class="analysis-layer {state_class}" id="layer-{layer_id}">'
+        '<div class="layer-head">'
+        f'<span class="layer-id">{esc(number)}</span>'
+        f'<h3>{esc(name)}</h3>'
+        f'<span class="layer-state">{esc(state)}</span></div>'
+        f'<p class="layer-question">{question}</p>'
+        f'{body}</li>'
+    )
+
+
+def _stance_summary(stance):
+    """One plain sentence for a saved L2 stance check. None when that check did not run."""
+    if not isinstance(stance, dict):
+        return None
+    editions = stance.get("editions")
+    if isinstance(editions, dict) and editions:
+        labels = []
+        for lang, edition in editions.items():
+            focal = edition.get("focal") if isinstance(edition, dict) else None
+            if not isinstance(focal, dict):
+                continue
+            for row in focal.values():
+                if isinstance(row, dict) and row.get("stance"):
+                    labels.append(f"{lang}: {row['stance']}")
+                    break
+        if labels:
+            return (
+                "Opening labels — " + ", ".join(labels)
+                + ". A label describes the opening. It is not a verdict about who is right."
+            )
+    shifts = stance.get("shifts")
+    if isinstance(shifts, dict) and shifts:
+        moved = [
+            name for name, row in shifts.items()
+            if isinstance(row, dict) and row.get("shifted")
+        ]
+        if moved:
+            return "Audited stance moved for " + ", ".join(moved) + "."
+        return "A stance check ran. No audited stance transition was recorded."
+    return "A stance check was saved for this article."
+
+
+def _withheld_reason(f, article, kind):
+    """Plain reason when a saved check was withheld, or None when no such row exists."""
+    reason = None
+    # Later finding directories override earlier ones, matching how a published shard replaces
+    # the canonical file. Keep the last withheld row for this check.
+    for row in (f.trust_report or {}).get("withheld") or []:
+        if row.get("article") != article or row.get("artifact_kind") != kind:
+            continue
+        reason = row.get("reason") or "the saved check did not meet the publication rule"
+    if reason == "stance artifact lacks revision evidence":
+        return "it has no revision evidence"
+    if reason == "stable endpoint receipt is missing":
+        return "its revision receipt is missing"
+    if reason == "current endpoint is unstable":
+        return "the current revision endpoint is unstable"
+    return reason
+
+
+def _discovery_summary(lead):
+    if not lead:
+        return None
+    seed = lead.get("seed") or "another article"
+    return (
+        f"Large deletions on {seed} pointed here. This article was then checked on its own "
+        "history. Being on that trail does not, by itself, mean anything is wrong."
+    )
 
 
 def overview_section(article, f, layers):
-    """First tab: briefing cards, Wikipedia link, context."""
+    """First tab: the five analysis layers, then the evidence tabs."""
+    cards = _signal_cards(article, f)
+    stance = _stance_summary(f.stances.get(article))
+    stance_withheld = None if stance else _withheld_reason(f, article, "stance")
+    discovery = _discovery_summary(f.l4.get(article))
+    comparison_cards = "".join(
+        cards[key] for key in ("footnotes", "facts", "openings") if cards.get(key)
+    )
+    vocabulary_withheld = None if cards.get("wording") else _withheld_reason(f, article, "lexical")
+    comparison_withheld = [
+        (label, _withheld_reason(f, article, kind))
+        for label, kind in (
+            ("citation comparison", "sources"),
+            ("fact check", "factcheck"),
+            ("framing comparison", "framing"),
+        )
+    ]
+    comparison_withheld = [(label, reason) for label, reason in comparison_withheld if reason]
+    layers_html = (
+        '<ol class="analysis-layers">'
+        + _analysis_layer(
+            "l1", "L1", "Change",
+            "Was a substantial amount of established wording replaced?",
+            "Ran",
+            _signal_grid(cards.get("rewrite", ""))
+            + '<p class="layer-note">The Rewrite tab holds the interval chart, the exact decisions, '
+            'and the redlines. Redlines are how this layer is shown. They are not a separate question.</p>',
+        )
+        + _analysis_layer(
+            "l2", "L2", "Stance",
+            "Did the opening’s stance move?",
+            "Ran" if stance else "Withheld" if stance_withheld else "Not run",
+            f'<p class="layer-note">{esc(stance)}</p>' if stance else
+            (
+                f'<p class="layer-note">A stance check was saved, but it is withheld because '
+                f'{esc(stance_withheld)}. That is missing evidence, not a finding that the stance '
+                'never moved.</p>'
+            ) if stance_withheld else
+            '<p class="layer-note">Not run. Stance runs only for an addition or churn lead, and only '
+            'when the language-model option is on. Missing coverage is not a finding that the stance '
+            'never moved.</p>',
+        )
+        + _analysis_layer(
+            "l25", "L2.5", "Vocabulary",
+            "Which words became more common or less common?",
+            "Ran" if cards.get("wording") else "Withheld" if vocabulary_withheld else "Not available",
+            _signal_grid(cards.get("wording", ""))
+            + (
+                "" if cards.get("wording") else
+                (
+                    f'<p class="layer-note">A vocabulary check was saved, but it is withheld because '
+                    f'{esc(vocabulary_withheld)}. That is missing evidence, not a finding that the '
+                    'wording stayed the same.</p>'
+                ) if vocabulary_withheld else
+                '<p class="layer-note">Not in this export. Missing coverage is not a finding that the '
+                'wording stayed the same.</p>'
+            ),
+        )
+        + _analysis_layer(
+            "l4", "L4", "Discovery",
+            "Which other articles are worth testing on their own history?",
+            "Ran" if discovery else "Not run",
+            f'<p class="layer-note">{esc(discovery)}</p>' if discovery else
+            '<p class="layer-note">Not run. Discovery follows editors who removed a lot of text on a '
+            'source article, then each candidate is tested on its own. Missing coverage is not a '
+            'finding that no related article exists.</p>',
+        )
+        + _analysis_layer(
+            "l5", "L5", "Comparison",
+            "How does this article compare with other languages, its facts, and its citations?",
+            "Ran" if comparison_cards else "Withheld" if comparison_withheld else "Not available",
+            _signal_grid(comparison_cards)
+            + (
+                "".join(
+                    f'<p class="layer-note">The {esc(label)} was saved, but it is withheld because '
+                    f'{esc(reason)}. That is missing evidence, not a finding that the editions agree.</p>'
+                    for label, reason in comparison_withheld
+                )
+                or (
+                    "" if comparison_cards else
+                    '<p class="layer-note">No cross-language framing, fact check, or citation comparison '
+                    'is in this export. Missing coverage is not a finding that the editions agree.</p>'
+                )
+            ),
+        )
+        + '</ol>'
+    )
     parts = [
         '<h2>Overview</h2>',
-        '<p class="lead">Use this briefing to choose what to inspect. The tabs contain the underlying comparisons.</p>',
+        '<p class="lead">Five layers, five questions. A layer that did not run is missing coverage, '
+        'not a finding. The tabs under this briefing hold the evidence.</p>',
         f'<a class="wiki-link" href="{esc(wiki_en_url(article))}" target="_blank" rel="noopener">'
         f'Open the live English Wikipedia article ↗</a>',
-        _signal_cards(article, f),
+        layers_html,
     ]
-    l4 = f.l4.get(article)
-    if l4:
-        seed = esc(l4.get("seed") or "another article")
-        parts.append(
-            f'<div class="callout"><b>How this page turned up.</b> Large deletions on '
-            f'<b>{seed}</b> pointed investigators here. This article was then checked on '
-            f'<b>its own</b> history — being on that trail does not, by itself, mean anything is wrong.</div>'
-        )
     ms = mscore_section(article, f.mscore)
     if ms:
-        parts.append('<h2 class="subhead">Did editors fight over it?</h2>')
+        parts.append('<h2 class="subhead">Context: did editors fight over it?</h2>')
         parts.append(ms)
     prof = profile_line(f.profiles.get(article))
     if prof:
-        parts.append('<h2 class="subhead">Who wrote today’s text?</h2>')
+        parts.append('<h2 class="subhead">Context: who wrote today’s text?</h2>')
         parts.append(prof)
     have = [name for name, ok, _ in layers if ok]
     missing = [name for name, ok, _ in layers if not ok]
@@ -1637,6 +1973,18 @@ def _candidate_decision(candidate, required_drop):
     decision = candidate.get("decision")
     reason = candidate.get("rejection_reason")
     drop = candidate.get("durable_spine_drop")
+    kind = unnamed_rewrite_kind(candidate)
+    if kind == "spread":
+        if isinstance(drop, (int, float)) and not isinstance(drop, bool):
+            return f"Confirmed: {100 * drop:.1f}% durable-spine drop, spread across the window"
+        return "Confirmed: spread across the window"
+    if kind == "too_short":
+        if isinstance(drop, (int, float)) and not isinstance(drop, bool):
+            return (
+                f"Confirmed: {100 * drop:.1f}% durable-spine drop; "
+                "the sharpest edit is too short to name"
+            )
+        return "Confirmed: the sharpest edit is too short to name"
     if decision == "confirmed":
         if isinstance(drop, (int, float)):
             return f"Confirmed: {100 * drop:.1f}% durable-spine drop"
@@ -1653,8 +2001,34 @@ def _candidate_decision(candidate, required_drop):
     return f'Rejected: {str(reason or "exact threshold not met").replace("_", " ")}'
 
 
+def _pair_share_ratio(candidate):
+    pair_drop = candidate.get("exact_pair_drop")
+    window_drop = candidate.get("durable_spine_drop")
+    if not isinstance(pair_drop, (int, float)) or isinstance(pair_drop, bool):
+        return None
+    if not isinstance(window_drop, (int, float)) or isinstance(window_drop, bool) or window_drop <= 0:
+        return None
+    return pair_drop / window_drop
+
+
 def _pair_localisation_note(candidate):
     """Say when an exact pair should not be read as where a long window's loss happened."""
+    kind = unnamed_rewrite_kind(candidate)
+    decision = candidate.get("decision") or candidate.get("status")
+    if kind == "spread":
+        if candidate.get("localisation_failure") == "pair_share":
+            return "Closest pair found; not a localisation of the window loss"
+        share = _pair_share_ratio(candidate)
+        if share is not None:
+            return (
+                f"Pair carries only {100 * max(share, 0):.1f}% of the window drop; "
+                "not a localisation"
+            )
+        return "Closest pair found; not a localisation of the window loss"
+    if kind == "too_short":
+        return "Closest pair found; too short to name as the event"
+    if kind == "endpoints" and decision in {None, "confirmed"}:
+        return "These are the two ends of the window, not one edit"
     start, end = candidate.get("candidate_start"), candidate.get("candidate_end")
     try:
         span = (dt.date.fromisoformat(str(end)[:10]) - dt.date.fromisoformat(str(start)[:10])).days
@@ -1701,8 +2075,9 @@ def _candidate_exact_pair(candidate, episodes):
     duration_text = f" · {esc(duration)}" if duration != "unknown" else ""
     note = _pair_localisation_note(candidate)
     if note:
+        label = "Window ends" if unnamed_rewrite_kind(candidate) == "endpoints" else "Pair"
         return (
-            f'<span class="candidate-pair">Pair: {before} → {after}{duration_text}'
+            f'<span class="candidate-pair">{label}: {before} → {after}{duration_text}'
             f'<span class="candidate-pair-note"> · {esc(note)}</span></span>'
         )
     return f'<span class="candidate-pair">Exact pair: {before} → {after}{duration_text}</span>'
@@ -1828,10 +2203,16 @@ def _rewrite_analysis_path(confirmation, interval_count):
 
     status = confirmation.get("status")
     candidates = confirmation.get("evaluated_candidates") or []
-    episodes = confirmation.get("confirmed_episodes") or []
-    if status == "confirmed":
+    episodes = _display_episodes(confirmation)
+    if episodes:
         exact_state = f"{len(episodes)} rewrite episode{'s' if len(episodes) != 1 else ''} confirmed"
-        exact_detail = "Revision-level checking found the required durable wording replacement."
+        if any(_episode_kind(episode) in {"spread", "too_short"} for episode in episodes):
+            exact_detail = (
+                "Revision-level checking confirmed the durable-spine drop. "
+                "Where no single edit can be named, the window still counts and no editor is credited."
+            )
+        else:
+            exact_detail = "Revision-level checking found the required durable wording replacement."
     elif status == "not_confirmed" and candidates:
         exact_state = "Candidates rejected"
         exact_detail = "Revision-level checking did not find the required durable replacement."
@@ -1857,6 +2238,15 @@ def _rewrite_analysis_path(confirmation, interval_count):
         f'{_analysis_stage("3 · Exact check", exact_state, exact_detail, "exact-check")}'
         '</ol></section>'
     )
+
+
+def _loss_percent_text(loss):
+    """Print the loss the row uses, without rounding a below-floor value up to the floor."""
+    value = float(loss or 0)
+    shown = round(value, 1)
+    if (shown >= ELEVATED) != (value >= ELEVATED):
+        return f"{value:.2f}"
+    return f"{shown:.1f}"
 
 
 def _interval_span_note(start, end):
@@ -1905,9 +2295,12 @@ def _interval_profile_chart(confirmation, nested=False):
             and item["candidate_start"] <= interval_start
             and interval_end <= item["candidate_end"]
         ), None)
-        candidate_decision = candidate.get("decision") if candidate else (
-            "confirmed" if episode else None
-        )
+        if candidate:
+            candidate_decision = _chart_decision(candidate)
+        elif episode:
+            candidate_decision = _chart_decision(episode) or "confirmed"
+        else:
+            candidate_decision = None
         candidate_window = candidate or episode or {}
         candidate_range = (
             f': {candidate_window.get("candidate_start")} → '
@@ -1924,6 +2317,10 @@ def _interval_profile_chart(confirmation, nested=False):
         elif is_candidate:
             state = {
                 "confirmed": f"Confirmed candidate window{candidate_range}",
+                "confirmed_distributed": f"Confirmed rewrite, spread across the window{candidate_range}",
+                "confirmed_unnamed": (
+                    f"Confirmed rewrite; the sharpest edit is too short to name{candidate_range}"
+                ),
                 "rejected": f"Rejected candidate window{candidate_range}",
             }.get(candidate_decision, f"Candidate exact check pending{candidate_range}")
         elif withheld and (elevated or anomaly_types):
@@ -1941,7 +2338,9 @@ def _interval_profile_chart(confirmation, nested=False):
         classes = ["drift-row"]
         if is_candidate:
             classes.append("candidate")
-            if candidate_decision in {"confirmed", "rejected"}:
+            if candidate_decision in {"confirmed_distributed", "confirmed_unnamed"}:
+                classes.append("candidate-confirmed")
+            elif candidate_decision in {"confirmed", "rejected"}:
                 classes.append(f"candidate-{candidate_decision}")
         if not eligible:
             classes.append("excluded")
@@ -1950,7 +2349,7 @@ def _interval_profile_chart(confirmation, nested=False):
         added = int(interval.get("pwr_added") or 0)
         added_text = f"{added:,} added PWR" if added_recorded else "added PWR not recorded"
         added_label = f"{added:,} added" if added_recorded else "added not recorded"
-        metrics = [f"Loss {loss:.1f}%"]
+        metrics = [f"Loss {_loss_percent_text(loss)}%"]
         if "gain" in anomaly_types or gain:
             metrics.append(f"Gain {gain:.1f}%")
         elif not gain_recorded:
@@ -2024,10 +2423,27 @@ def _candidate_analysis(confirmation, interval_chart, candidate_receipt):
         return interval_chart
     intervals = confirmation.get("interval_profile") or []
     candidates = confirmation.get("evaluated_candidates") or []
-    confirmed_count = sum(item.get("decision") == "confirmed" for item in candidates)
-    rejected_count = sum(item.get("decision") == "rejected" for item in candidates)
+    confirmed_count = sum(_window_counts_as_confirmed(item) for item in candidates)
+    rejected_count = sum(
+        item.get("decision") == "rejected" and not _window_counts_as_confirmed(item)
+        for item in candidates
+    )
+    spread_count = sum(unnamed_rewrite_kind(item) == "spread" for item in candidates)
+    short_count = sum(unnamed_rewrite_kind(item) == "too_short" for item in candidates)
     pending_count = len(candidates) - confirmed_count - rejected_count
     pending_summary = f", {pending_count} pending" if pending_count else ""
+    notes = []
+    if spread_count:
+        notes.append(
+            "A window whose loss is spread across many edits still counts as confirmed, "
+            "and no single edit is named as the event."
+        )
+    if short_count:
+        notes.append(
+            "A window whose sharpest edit is shorter than five minutes still counts as confirmed, "
+            "and that edit is not named as the event."
+        )
+    spread_note = (" " + " ".join(notes)) if notes else ""
     return (
         '<section class="candidate-analysis" aria-labelledby="candidate-outcomes-heading">'
         '<h3 id="candidate-outcomes-heading">Candidates and exact outcomes</h3>'
@@ -2036,12 +2452,28 @@ def _candidate_analysis(confirmation, interval_chart, candidate_receipt):
         f'window{"s" if len(candidates) != 1 else ""} to exact checking: '
         f'{confirmed_count} confirmed, {rejected_count} rejected{pending_summary}. '
         'A candidate window can span multiple interval rows, so rows marked as candidates do not '
-        'equal the rewrite episode count.</p>'
+        f'equal the rewrite episode count.{spread_note}</p>'
         f'{interval_chart}{candidate_receipt}</section>'
     )
 
 
 def _attribution_receipt(episode):
+    kind = _episode_kind(episode)
+    if kind == "spread":
+        return (
+            '<p class="coverage-note"><b>No editor is credited.</b> '
+            'The rewrite is spread across the window, so the closest edit is not the event.</p>'
+        )
+    if kind == "too_short":
+        return (
+            '<p class="coverage-note"><b>No editor is credited.</b> '
+            'The sharpest edit is shorter than five minutes, so it is not named as the event.</p>'
+        )
+    if kind == "endpoints":
+        return (
+            '<p class="coverage-note"><b>No editor is credited.</b> '
+            'The comparison is the two ends of the window, not one edit.</p>'
+        )
     attribution = episode.get("attribution")
     if not isinstance(attribution, dict):
         reason = episode.get("attribution_unavailable") or "not available"
@@ -2162,8 +2594,13 @@ def _durable_spine_explanation():
         'revision pair locates the dominant step within that window; the percentage still measures '
         'the whole window. It is a different measure from the per-interval loss bars, each of which '
         'covers one snapshot interval. A pair that carries only a tiny share of the window drop is '
-        'flagged rather than treated as the localisation. It measures established wording loss, not '
-        'whether the resulting text is better, worse, more neutral, or less neutral.</p></aside>'
+        'flagged rather than treated as the localisation. When the whole-window drop still reaches '
+        'the confirmation floor, that window is a confirmed rewrite and the pair stays unnamed as '
+        'the event. The sharpest edit, when it is shorter than five minutes, is also left unnamed, '
+        'and the window still counts. A pair that is only the two ends of the window is a comparison '
+        'of those ends, not one edit. The durable-spine drop measures established wording loss, '
+        'not whether the resulting text is better, '
+        'worse, more neutral, or less neutral.</p></aside>'
     )
 
 
@@ -2180,7 +2617,7 @@ def confirmation_section(confirmation, pivots=None, slug=None):
             f'<h2>{esc(title)}</h2><p class="missing-note">{esc(note)}</p>'
             f'{_durable_spine_explanation()}{_interval_profile_chart(confirmation)}'
         )
-    episodes = confirmation.get("confirmed_episodes") or []
+    episodes = _display_episodes(confirmation)
     candidate_receipt = _candidate_evaluations_receipt(confirmation, pivots, slug, episodes)
     interval_chart = _interval_profile_chart(confirmation, nested=bool(candidate_receipt))
     candidate_analysis = _candidate_analysis(confirmation, interval_chart, candidate_receipt)
@@ -2211,10 +2648,28 @@ def confirmation_section(confirmation, pivots=None, slug=None):
         for episode in episodes
     )
     count = len(episodes)
+    kinds = {_episode_kind(episode) for episode in episodes}
+    if kinds & {"spread", "too_short", "endpoints"}:
+        sentences = ["Long-lived wording was substantially replaced."]
+        if "spread" in kinds:
+            sentences.append(
+                "Where the loss is spread across the window, no single edit is named as the event."
+            )
+        if "too_short" in kinds:
+            sentences.append(
+                "Where the sharpest edit is shorter than five minutes, that edit is not named as the event."
+            )
+        if "endpoints" in kinds:
+            sentences.append(
+                "Where the compared revisions are the two ends of the window, that comparison is not one edit."
+            )
+        intro = " ".join(sentences)
+    else:
+        intro = "Events bounded by stable revisions where long-lived wording was substantially replaced."
     return (
         f'<h2>{count} confirmed {_glossary_term("rewrite-episode", "rewrite episode")}'
         f'{"s" if count != 1 else ""}</h2>'
-        '<p>Events bounded by stable revisions where long-lived wording was substantially replaced.</p>'
+        f'<p>{intro}</p>'
         f'{horizon_note}{_durable_spine_explanation()}{candidate_analysis}'
         f'{legacy_episode_table}{receipts}'
         '<p class="muted">Attribution describes public revision-history associations and origin authorship. '
@@ -2505,7 +2960,7 @@ def _rewrite_confirms_window(confirmation, pivot):
         return False
     start = str(pivot.get("start") or "")[:10]
     end = str(pivot.get("end") or "")[:10]
-    for episode in confirmation.get("confirmed_episodes") or []:
+    for episode in _display_episodes(confirmation):
         episode_start = str(episode.get("candidate_start") or "")[:10]
         episode_end = str(episode.get("candidate_end") or "")[:10]
         if episode_start == start and episode_end == end:
@@ -3033,7 +3488,10 @@ def main(argv=None):
         (SITE / "article" / f"{slugify(a)}.html").write_text(article_page(a, f, categories), encoding="utf-8")
         if a in f.pivots:
             for i, p in enumerate(f.pivots[a]["pivots"]):
-                (SITE / "article" / f"{slugify(a)}.p{i}.html").write_text(pivot_page(a, p, i, f.pivots[a], _retained_analysis(a, f)), encoding="utf-8")
+                (SITE / "article" / f"{slugify(a)}.p{i}.html").write_text(
+                    pivot_page(a, p, i, f.pivots[a], _retained_analysis(a, f), f.confirmations.get(a)),
+                    encoding="utf-8",
+                )
     print(f"built {len(articles)} article pages + home(about)/findings/summary/methodology/glossary -> {SITE}")
     print(f"CNAME {CUSTOM_DOMAIN}")
     for a in articles:

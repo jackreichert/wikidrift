@@ -4,12 +4,14 @@
     "reason": "candidate redlines available"
   },
   "Ainu people": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T16:48:05.211366+00:00"
   },
   "Anti-Zionism": {
-    "state": "unavailable",
-    "reason": "artifact withheld: current endpoint is unstable"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T16:46:40.872155+00:00"
   },
   "Bar Kokhba Revolt": {
     "state": "finding",
@@ -21,208 +23,252 @@
     "reason": "candidate redlines available"
   },
   "Brontosaurus": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T16:38:08.197601+00:00"
   },
   "COVID-19 lab leak theory": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "none",
+    "reason": "not_confirmed",
+    "analysed_at": "2026-12-21T16:39:10.008025+00:00"
   },
   "Capitalism": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T16:48:33.770240+00:00"
   },
   "Catholic Church": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T16:50:56.808278+00:00"
   },
   "Che Guevara": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T16:53:31.350430+00:00"
   },
   "Chess": {
-    "state": "unavailable",
-    "reason": "artifact withheld: current endpoint is unstable"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:09:29.573750+00:00"
   },
   "Christopher Columbus": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:03:00.367684+00:00"
   },
   "Climate change": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:04:08.257303+00:00"
   },
   "Collaboration in German-occupied Poland": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:17:36.992894+00:00"
   },
   "Democratic Party (United States)": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:33:52.007206+00:00"
   },
   "Democratic Party of the United States": {
     "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "reason": "artifact withheld: stable endpoint receipt is missing",
+    "analysed_at": "2026-07-30T20:38:17.025474+00:00"
   },
   "Democratic Socialists of America": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:32:25.763327+00:00"
   },
   "Elizabeth Warren": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:35:49.748389+00:00"
   },
   "ExxonMobil": {
     "state": "finding",
     "reason": "candidate redlines available"
   },
   "Falun Gong": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:39:09.780244+00:00"
   },
   "Fascism and ideology": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:59:59.815901+00:00"
   },
   "Gaza genocide": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "none",
+    "reason": "not_confirmed",
+    "analysed_at": "2026-12-21T17:47:23.809217+00:00"
   },
   "Gaza war": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T17:42:32.730426+00:00"
   },
   "Genetic studies of Jews": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "none",
+    "reason": "not_confirmed",
+    "analysed_at": "2026-12-21T18:01:32.463029+00:00"
   },
   "Genetically modified food controversies": {
     "state": "finding",
     "reason": "candidate redlines available"
   },
   "Genocide of indigenous peoples": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "none",
+    "reason": "not_confirmed",
+    "analysed_at": "2026-12-21T18:03:17.171689+00:00"
   },
   "Hamas": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:02:08.488276+00:00"
   },
   "History of Zionism": {
     "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "reason": "artifact withheld: stable endpoint receipt is missing",
+    "analysed_at": "2026-07-30T18:17:49.684558+00:00"
   },
   "Holodomor": {
-    "state": "unavailable",
-    "reason": "loaded 21 of 22 expected snapshots"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:04:21.321268+00:00"
   },
   "Ilhan Omar": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:17:35.605167+00:00"
   },
   "Islam": {
     "state": "finding",
     "reason": "candidate redlines available"
   },
   "Israeli–Palestinian conflict": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:09:53.661556+00:00"
   },
   "Jair Bolsonaro": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:14:03.851608+00:00"
   },
   "Jedwabne pogrom": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:25:07.223056+00:00"
   },
   "Jeremy Corbyn": {
     "state": "finding",
     "reason": "candidate redlines available"
   },
   "Jupiter": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:17:00.024313+00:00"
   },
   "Kashmir conflict": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:19:17.150917+00:00"
   },
   "Luiz Inácio Lula da Silva": {
     "state": "finding",
     "reason": "candidate redlines available"
   },
   "Marjorie Taylor Greene": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:19:23.313811+00:00"
   },
   "Mitochondria": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:21:01.310413+00:00"
   },
   "Nagorno-Karabakh conflict": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:22:01.634019+00:00"
   },
   "Nakba": {
     "state": "finding",
     "reason": "candidate redlines available"
   },
   "Naliboki massacre": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:26:43.177128+00:00"
   },
   "Narendra Modi": {
     "state": "finding",
     "reason": "candidate redlines available"
   },
   "Nuclear power debate": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:24:43.345161+00:00"
   },
   "Palestine": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:26:17.436746+00:00"
   },
   "Palestinian political violence": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:42:03.181667+00:00"
   },
   "Photosynthesis": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:38:21.204450+00:00"
   },
   "Purdue Pharma": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:32:29.012552+00:00"
   },
   "Pythagorean theorem": {
-    "state": "unavailable",
-    "reason": "loaded 50 of 52 expected snapshots"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:34:44.894807+00:00"
   },
   "Racial conceptions of Jewish identity in Zionism": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "none",
+    "reason": "not_confirmed",
+    "analysed_at": "2026-12-21T18:38:01.438436+00:00"
   },
   "Rafah offensive": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "none",
+    "reason": "not_confirmed",
+    "analysed_at": "2026-12-21T18:38:16.707290+00:00"
   },
   "Rahul Gandhi": {
-    "state": "unavailable",
-    "reason": "loaded 45 of 46 expected snapshots"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:38:50.396348+00:00"
   },
   "Republican Party (United States)": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:00:44.710632+00:00"
   },
   "Republican Party of the United States": {
     "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "reason": "artifact withheld: stable endpoint receipt is missing",
+    "analysed_at": "2026-07-30T20:38:20.121926+00:00"
   },
   "Rescue of Jews by Poles during the Holocaust": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "none",
+    "reason": "not_confirmed",
+    "analysed_at": "2026-12-21T19:01:02.138791+00:00"
   },
   "Russo-Ukrainian war (2022–present)": {
     "state": "finding",
@@ -233,12 +279,14 @@
     "reason": "candidate redlines available"
   },
   "Socialism": {
-    "state": "unavailable",
-    "reason": "loaded 24 of 25 expected snapshots"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:12:43.925859+00:00"
   },
   "Ted Cruz": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:01:04.620710+00:00"
   },
   "Tesla, Inc.": {
     "state": "finding",
@@ -249,43 +297,56 @@
     "reason": "candidate redlines available"
   },
   "UNRWA": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:09:42.980229+00:00"
   },
   "United Nations General Assembly observers": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:24:45.845674+00:00"
   },
   "Unmoved mover": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:28:10.896441+00:00"
   },
   "Violin": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:23:27.748352+00:00"
   },
   "Warsaw concentration camp": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:33:47.883751+00:00"
   },
   "Water": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:26:06.252163+00:00"
   },
   "Western Sahara conflict": {
-    "state": "unavailable",
-    "reason": "stale exact confirmation"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:27:20.838071+00:00"
   },
   "Winston Churchill": {
     "state": "finding",
     "reason": "candidate redlines available"
   },
   "Xi Jinping": {
-    "state": "unavailable",
-    "reason": "artifact withheld: stable endpoint receipt is missing"
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T19:47:57.532517+00:00"
   },
   "Zionism": {
     "state": "finding",
     "reason": "candidate redlines available"
+  },
+  "History of Zionism (pre-1917)": {
+    "state": "finding",
+    "reason": "exact confirmation refreshed",
+    "analysed_at": "2026-12-21T18:15:42.179267+00:00"
   }
 }
