@@ -830,7 +830,7 @@ class RefineBinarySearch(unittest.TestCase):
 
 
 class ShortExactPairGuard(unittest.TestCase):
-    """Reject absurdly short exact pairs inside multi-year coarse windows (short_exact_pair_high_drop QA)."""
+    """A pair under five minutes is not the named event. A large window still confirms."""
 
     def setUp(self):
         self.con = duckdb.connect(":memory:")
@@ -894,12 +894,68 @@ class ShortExactPairGuard(unittest.TestCase):
             {"start": ("2010-01-01", 10), "end": ("2012-01-01", 20), "abs": 42000, "peak": 64.0},
             result,
         )
-        self.assertEqual(evaluation["decision"], "rejected")
-        self.assertEqual(evaluation["rejection_reason"], "insufficient_revision_evidence")
+        self.assertEqual(evaluation["decision"], "confirmed_unnamed")
+        self.assertIsNone(evaluation["rejection_reason"])
+        self.assertEqual(evaluation["localisation_failure"], "pair_span")
         self.assertIn("exact_pair_drop", evaluation)
         self.assertGreater(evaluation["exact_pair_drop"], 0)
+        self.assertGreaterEqual(
+            evaluation["exact_pair_drop"] / evaluation["durable_spine_drop"],
+            drift.MIN_PAIR_DROP_SHARE,
+        )
         self.assertEqual(evaluation["exact_before_revid"], 13)
         self.assertEqual(evaluation["exact_after_revid"], 14)
+
+    def test_short_pair_below_confirm_drop_stays_rejected(self):
+        evaluation = drift._candidate_evaluation(
+            {"start": ("2010-01-01", 10), "end": ("2012-01-01", 20), "abs": 100, "peak": 30.0},
+            {
+                "unresolvable": True,
+                "localisation_failure": "pair_span",
+                "before": (13, "2010-06-15T19:36:58Z"),
+                "after": (14, "2010-06-15T19:37:47Z"),
+                "interval_drop": 0.10,
+                "pair_drop": 0.08,
+            },
+        )
+        self.assertEqual(evaluation["decision"], "rejected")
+        self.assertEqual(evaluation["rejection_reason"], "insufficient_revision_evidence")
+
+    def test_low_share_on_a_short_pair_is_spread_across_the_window(self):
+        kind = drift.config.unnamed_rewrite_kind({
+            "candidate_start": "2023-01-01",
+            "candidate_end": "2024-01-01",
+            "decision": "rejected",
+            "durable_spine_drop": 0.485855,
+            "exact_pair_drop": 0.006581,
+            "exact_before_timestamp": "2023-06-01T00:00:00Z",
+            "exact_after_timestamp": "2023-06-01T00:02:58Z",
+        })
+        self.assertEqual(kind, "spread")
+
+    def test_confirmed_low_share_is_still_unnamed(self):
+        kind = drift.config.unnamed_rewrite_kind({
+            "candidate_start": "2020-01-01",
+            "candidate_end": "2023-01-01",
+            "decision": "confirmed",
+            "durable_spine_drop": 0.57089,
+            "exact_pair_drop": 0.010945,
+            "exact_before_timestamp": "2021-06-01T00:00:00Z",
+            "exact_after_timestamp": "2021-06-01T22:24:08Z",
+        })
+        self.assertEqual(kind, "spread")
+
+    def test_endpoint_pair_is_a_comparison_of_the_two_ends(self):
+        kind = drift.config.unnamed_rewrite_kind({
+            "candidate_start": "2005-01-01",
+            "candidate_end": "2009-01-01",
+            "decision": "confirmed",
+            "durable_spine_drop": 0.889681,
+            "exact_pair_drop": 0.889681,
+            "exact_before_timestamp": "2005-01-01T00:00:00Z",
+            "exact_after_timestamp": "2009-01-01T00:00:00Z",
+        })
+        self.assertEqual(kind, "endpoints")
 
     def test_pair_share_boundaries(self):
         cases = [
@@ -950,10 +1006,63 @@ class ShortExactPairGuard(unittest.TestCase):
             {"start": ("2010-01-01", 10), "end": ("2012-01-01", 20), "abs": 42000, "peak": 64.0},
             result,
         )
-        self.assertEqual(evaluation["decision"], "rejected")
-        self.assertEqual(evaluation["rejection_reason"], "insufficient_revision_evidence")
+        self.assertEqual(evaluation["decision"], "confirmed_distributed")
+        self.assertIsNone(evaluation["rejection_reason"])
         self.assertEqual(evaluation["localisation_failure"], "pair_share")
         self.assertIn("exact_pair_drop", evaluation)
+
+    def test_pair_share_below_confirm_drop_stays_rejected(self):
+        evaluation = drift._candidate_evaluation(
+            {"start": ("2010-01-01", 10), "end": ("2012-01-01", 20), "abs": 100, "peak": 30.0},
+            {
+                "unresolvable": True,
+                "localisation_failure": "pair_share",
+                "before": (1, "2010-06-01T00:00:00Z"),
+                "after": (2, "2010-06-02T00:00:00Z"),
+                "interval_drop": 0.10,
+                "pair_drop": 0.001,
+            },
+        )
+        self.assertEqual(evaluation["decision"], "rejected")
+        self.assertEqual(evaluation["rejection_reason"], "insufficient_revision_evidence")
+
+    def test_distributed_primary_still_checks_rolling_windows(self):
+        primary = {
+            "start": ("2025-01-01", 1), "end": ("2026-07-01", 2),
+            "abs": 311631, "peak": 61.0, "age": 0.5,
+        }
+        rolling = {
+            "start": ("2013-07-01", 3), "end": ("2014-07-01", 4),
+            "abs": 13769, "peak": 22.0, "age": 12.0, "source": "rolling",
+        }
+        result = {"evaluated_candidates": []}
+        unresolvable = {
+            "unresolvable": True,
+            "localisation_failure": "pair_share",
+            "before": (11, "2025-07-15T17:38:17Z"),
+            "after": (12, "2025-07-15T18:22:34Z"),
+            "interval_drop": 0.876579,
+            "pair_drop": 0.03025,
+        }
+        localised = (
+            (21, "2013-08-22T20:37:38Z"),
+            (22, "2013-09-09T09:54:42Z"),
+            0.212131,
+            0.051944,
+        )
+        with mock.patch.object(drift, "refine", side_effect=[unresolvable, localised]), \
+             mock.patch.object(drift, "rolling_candidates", return_value=[rolling]), \
+             mock.patch.object(drift, "non_overlapping_candidates", return_value=[rolling]):
+            confirmed = drift._confirm_ranked_candidates(
+                "A", None, [], [], {}, {}, [primary], result, [],
+            )
+
+        self.assertEqual([record["status"] for _, _, record in confirmed], [
+            "confirmed_distributed", "confirmed",
+        ])
+        self.assertEqual(result["evaluated_candidates"][0]["decision"], "confirmed_distributed")
+        self.assertEqual(result["evaluated_candidates"][1]["decision"], "confirmed")
+        self.assertEqual(result["evaluated_candidates"][1]["source"], "rolling")
 
     def test_short_pair_same_day_coarse_window_still_resolves(self):
         peak = ("2015-09-24", 10, "2015-09-25", 20, 72.0)

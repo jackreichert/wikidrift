@@ -3,6 +3,8 @@ from the stable endpoints/paths/provider tables so a recalibration diff doesn't 
 
 Values are unchanged from the spikes that validated them (005-analyzer, 008-prerank, 009-benchmark).
 """
+import datetime as dt
+
 # --- L1 drift engine thresholds (from 005-analyzer) -------------------------
 MIN_COHORT = 500        # refine: min durable-spine tokens needed to binary-search a drop
 MIN_MATURE = 1000       # exact-check floor: top persistence half can still satisfy MIN_COHORT
@@ -13,8 +15,12 @@ MIN_COARSE_SPAN_SECONDS = 30 * 86400  # coarse window length that triggers the p
 # Inside a coarse window of at least MIN_COARSE_SPAN_SECONDS, the exact pair found by the binary search must
 # carry at least this share of the window's durable-spine drop to be reported as its localisation. A pair
 # holding less (e.g. a +87 byte, 44 minute step inside an 18-month window) is a mid-window artifact, not
-# where the loss happened. Deliberately NOT in confirmation_thresholds(): adding it would mark every saved
-# receipt stale; receipts carrying exact_pair_drop are re-checked against it at display time instead.
+# where the loss happened. When the window drop still meets CONFIRM_DROP, the window stays a confirmed
+# rewrite and the pair stays unnamed (unnamed_rewrite_kind). A pair under MIN_PAIR_SECONDS is also unnamed
+# when its share is at least this floor: the window is confirmed, and the edit is too short to name.
+# A share below this floor is described as spread across the window, including when the pair is also short.
+# Deliberately NOT in confirmation_thresholds(): adding it would mark every saved receipt stale; receipts
+# carrying exact_pair_drop and exact timestamps are re-checked against it at display time instead.
 MIN_PAIR_DROP_SHARE = 0.05
 CREEP_MEAN = 8.0        # sustained mean weighted-loss above this (no single pivot) = CREEP
 DURABLE_Q = 0.50        # refine cohort = tokens present at interval start above this persistence quantile
@@ -41,6 +47,143 @@ CHURN_MIN_BYTES = 15_000  # but require a non-trivial absolute removal (keeps PP
 ROLLING_WINDOW_MONTHS = 12
 ROLLING_TOLERANCE_DAYS = 35  # accommodate sparse snapshot cadence around the target window length
 ROLLING_DROP = 20.0      # candidate only; revision-level CONFIRM_DROP remains the precision gate
+
+
+def _as_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def _parse_time(value):
+    if not isinstance(value, str) or len(value) < 10:
+        return None
+    try:
+        return dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _window_drop(record):
+    drop = _as_number(record.get("durable_spine_drop"))
+    if drop is None:
+        drop = _as_number(record.get("interval_drop"))
+    return drop
+
+
+def _pair_share(record):
+    """Share of the window drop carried by the exact pair, or None when it was not measured."""
+    pair = _as_number(record.get("exact_pair_drop"))
+    if pair is None:
+        pair = _as_number(record.get("pair_drop"))
+    window = _window_drop(record)
+    if pair is None or window is None or window <= 0:
+        return None
+    return pair / window
+
+
+def _coarse_span_seconds(record):
+    start = _parse_time(str(record.get("candidate_start") or "")[:10])
+    end = _parse_time(str(record.get("candidate_end") or "")[:10])
+    if start is None or end is None:
+        return None
+    return (end - start).total_seconds()
+
+
+def _pair_span_seconds(record):
+    before = _parse_time(record.get("exact_before_timestamp") or record.get("before_timestamp"))
+    after = _parse_time(record.get("exact_after_timestamp") or record.get("after_timestamp"))
+    if before is not None and after is not None:
+        return (after - before).total_seconds()
+    return _as_number(record.get("duration_seconds"))
+
+
+def _is_endpoint_pair(record, coarse_seconds, pair_seconds):
+    """True when the saved pair is the two snapshot ends of the window, not a step inside it."""
+    start = str(record.get("candidate_start") or "")[:10]
+    end = str(record.get("candidate_end") or "")[:10]
+    before = str(record.get("exact_before_timestamp") or record.get("before_timestamp") or "")[:10]
+    after = str(record.get("exact_after_timestamp") or record.get("after_timestamp") or "")[:10]
+    if len(start) == 10 and len(end) == 10 and before == start and after == end:
+        return True
+    if (
+        coarse_seconds is not None
+        and pair_seconds is not None
+        and coarse_seconds >= MIN_COARSE_SPAN_SECONDS
+        and pair_seconds >= coarse_seconds - 86400
+    ):
+        return True
+    return False
+
+
+def unnamed_rewrite_kind(record):
+    """Why a durable window is confirmed while its edit stays unnamed.
+
+    ``spread`` — the closest pair carries less than MIN_PAIR_DROP_SHARE of a drop that still
+    meets CONFIRM_DROP. Say the rewrite is spread across the window.
+    ``too_short`` — that pair carries at least the share floor but lasts under MIN_PAIR_SECONDS.
+    Confirm the window and do not name the edit. A missing pair drop is not treated as spread;
+    an already confirmed pair under five minutes is still too short to name.
+    ``endpoints`` — the saved pair is the two ends of the window. Label that comparison; do not
+    call it one edit. This does not promote a rejected receipt.
+    None — the edit can be named, or the window drop is below the confirmation floor.
+
+    A saved ``rejected`` receipt is reclassified from its measured drop, share, and timestamps.
+    A drop below CONFIRM_DROP stays unresolved.
+    """
+    if not isinstance(record, dict):
+        return None
+    decision = record.get("decision") or record.get("status")
+    measured = _measured_unnamed_kind(record, decision)
+    if decision == "confirmed_distributed":
+        if measured:
+            return measured
+        if record.get("localisation_failure") == "pair_span":
+            return "too_short"
+        return "spread"
+    if decision == "confirmed_unnamed":
+        return measured or "too_short"
+    return measured
+
+
+def _measured_unnamed_kind(record, decision):
+    drop = _window_drop(record)
+    if drop is None or drop < CONFIRM_DROP:
+        return None
+    coarse = _coarse_span_seconds(record)
+    if coarse is None or coarse < MIN_COARSE_SPAN_SECONDS:
+        return None
+    share = _pair_share(record)
+    span = _pair_span_seconds(record)
+    failure = record.get("localisation_failure")
+    # A low share wins even when the pair is also shorter than five minutes.
+    if share is not None and share < MIN_PAIR_DROP_SHARE:
+        return "spread"
+    if failure == "pair_share" and share is None:
+        return "spread"
+    if span is not None and span < MIN_PAIR_SECONDS and share is not None and share >= MIN_PAIR_DROP_SHARE:
+        return "too_short"
+    if failure == "pair_span" and share is not None and share >= MIN_PAIR_DROP_SHARE:
+        return "too_short"
+    if (
+        decision == "confirmed"
+        and span is not None
+        and span < MIN_PAIR_SECONDS
+        and share is None
+    ):
+        return "too_short"
+    if decision in {None, "confirmed"} and _is_endpoint_pair(record, coarse, span):
+        return "endpoints"
+    return None
+
+
+def is_distributed_rewrite(record):
+    """Whether a receipt is a durable rewrite spread across the window.
+
+    This is the low-share outcome only. A high-share pair under five minutes is
+    ``unnamed_rewrite_kind`` ``too_short``, and a drop below CONFIRM_DROP stays unresolved.
+    """
+    return unnamed_rewrite_kind(record) == "spread"
 
 
 def confirmation_thresholds():

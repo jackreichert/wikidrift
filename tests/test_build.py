@@ -1758,6 +1758,18 @@ class IntervalChartQaRegression(unittest.TestCase):
 
         self.assertIn("Measured: no anomaly threshold crossed", out)
 
+    def test_loss_that_rounds_to_the_floor_keeps_the_below_floor_number(self):
+        out = build._interval_profile_chart({
+            "status": "not_confirmed",
+            "interval_profile": [self._row(
+                pwr_loss=14.96, pwr_gain=2.0, pwr_added=100, anomaly_types=[],
+            )],
+        })
+
+        self.assertIn("Loss 14.96%", out)
+        self.assertNotIn("Loss 15.0%", out)
+        self.assertIn("Measured: no anomaly threshold crossed", out)
+
     def test_elevated_row_in_withheld_candidate_window_is_labelled_withheld(self):
         out = build._interval_profile_chart({
             "status": "unavailable",
@@ -1867,8 +1879,188 @@ class IntervalChartQaRegression(unittest.TestCase):
 
         out = build._candidate_evaluations_receipt({"evaluated_candidates": [candidate]})
 
-        self.assertIn("no exact pair carries a meaningful share", out)
+        self.assertIn("87.7% durable-spine drop, spread across the window", out)
         self.assertIn("Closest pair found; not a localisation of the window loss", out)
+        self.assertNotIn("Rejected:", out)
+
+    def test_small_pair_share_below_confirmation_floor_stays_rejected(self):
+        candidate = {
+            "candidate_start": "2025-01-01", "candidate_end": "2026-07-01",
+            "decision": "rejected", "rejection_reason": "insufficient_revision_evidence",
+            "localisation_failure": "pair_share", "durable_spine_drop": 0.10,
+            "exact_pair_drop": 0.001, "exact_before_revid": 11, "exact_after_revid": 12,
+            "peak_pct": 12.0, "pwr_mass": 100,
+        }
+
+        out = build._candidate_evaluations_receipt({"evaluated_candidates": [candidate]})
+
+        self.assertIn("no exact pair carries a meaningful share", out)
+        self.assertNotIn("spread across the window", out)
+
+    def test_spread_out_window_leads_the_summary_and_chart(self):
+        confirmation = {
+            "status": "confirmed",
+            "confirmed_episodes": [{
+                "candidate_start": "2013-07-01", "candidate_end": "2014-07-01",
+                "durable_spine_drop": 0.212131, "pwr_mass": 13769, "status": "confirmed",
+            }],
+            "evaluated_candidates": [{
+                "candidate_start": "2025-01-01", "candidate_end": "2026-07-01",
+                "decision": "rejected", "rejection_reason": "insufficient_revision_evidence",
+                "localisation_failure": "pair_share", "durable_spine_drop": 0.876579,
+                "exact_pair_drop": 0.03025, "pwr_mass": 311631, "peak_pct": 60.96,
+            }],
+            "interval_profile": [self._row(
+                start="2026-01-01", end="2026-07-01", pwr_loss=61.0,
+            )],
+        }
+        findings = build.Findings(confirmations={"Bar Kokhba Revolt": confirmation})
+
+        summary = build.headline("Bar Kokhba Revolt", findings)
+        chart = build._interval_profile_chart(confirmation)
+        page = build.confirmation_section(confirmation)
+
+        self.assertIn("2 confirmed rewrite episodes", summary)
+        self.assertIn("had an 87.7% durable-spine drop, spread across the window", summary)
+        self.assertIn("Confirmed rewrite, spread across the window: 2025-01-01 → 2026-07-01", chart)
+        self.assertNotIn("Rejected candidate window", chart)
+        self.assertIn("No editor is credited", page)
+        self.assertIn("2 confirmed", page)
+
+    def test_high_share_short_pair_confirms_without_calling_it_spread_out(self):
+        candidate = {
+            "candidate_start": "2024-01-01", "candidate_end": "2026-01-01",
+            "decision": "rejected", "rejection_reason": "insufficient_revision_evidence",
+            "durable_spine_drop": 0.751061, "exact_pair_drop": 0.114088,
+            "exact_before_timestamp": "2025-03-01T12:00:00Z",
+            "exact_after_timestamp": "2025-03-01T12:02:33Z",
+            "exact_before_revid": 11, "exact_after_revid": 12,
+            "peak_pct": 58.84, "pwr_mass": 334833,
+        }
+        confirmation = {
+            "status": "confirmed",
+            "confirmed_episodes": [{
+                "candidate_start": "2005-01-01", "candidate_end": "2011-01-01",
+                "durable_spine_drop": 0.973556, "pwr_mass": 70152, "status": "confirmed",
+                "before_timestamp": "2008-01-01T00:00:00Z",
+                "after_timestamp": "2008-01-01T00:14:34Z",
+            }],
+            "evaluated_candidates": [candidate],
+            "interval_profile": [self._row(
+                start="2025-01-01", end="2026-01-01", pwr_loss=58.8,
+            )],
+        }
+        findings = build.Findings(confirmations={"Zionism": confirmation})
+
+        summary = build.headline("Zionism", findings)
+        chart = build._interval_profile_chart(confirmation)
+        page = build.confirmation_section(confirmation)
+
+        self.assertIn("2 confirmed rewrite episodes", summary)
+        self.assertIn("had a 75.1% durable-spine drop, and the sharpest edit is too short to name", summary)
+        self.assertNotIn("spread across the window", summary)
+        self.assertIn("too short to name: 2024-01-01 → 2026-01-01", chart)
+        self.assertNotIn("Rejected candidate window", chart)
+        self.assertIn("too short to name as the event", page)
+        self.assertIn("No editor is credited", page)
+
+    def test_confirmed_low_share_stops_naming_the_edit(self):
+        candidate = {
+            "candidate_start": "2020-01-01", "candidate_end": "2023-01-01",
+            "decision": "confirmed", "durable_spine_drop": 0.57089, "exact_pair_drop": 0.010945,
+            "exact_before_revid": 11, "exact_after_revid": 12,
+            "exact_before_timestamp": "2021-06-01T00:00:00Z",
+            "exact_after_timestamp": "2021-06-01T22:24:08Z",
+            "peak_pct": 35.17, "pwr_mass": 256833,
+        }
+        confirmation = {
+            "status": "confirmed",
+            "confirmed_episodes": [{
+                "candidate_start": "2020-01-01", "candidate_end": "2023-01-01",
+                "durable_spine_drop": 0.57089, "pwr_mass": 256833, "status": "confirmed",
+                "before_revid": 11, "after_revid": 12,
+                "before_timestamp": "2021-06-01T00:00:00Z",
+                "after_timestamp": "2021-06-01T22:24:08Z",
+                "attribution": {"removed_tokens": 10, "replacement_tokens": 0, "removals_by_editor": []},
+            }],
+            "evaluated_candidates": [candidate],
+        }
+
+        page = build.confirmation_section(confirmation)
+
+        self.assertIn("57.1% durable-spine drop, spread across the window", page)
+        self.assertIn("No editor is credited", page)
+        self.assertNotIn("Exact-event attribution", page)
+
+    def test_endpoint_pair_is_not_labelled_as_one_edit(self):
+        candidate = {
+            "candidate_start": "2005-01-01", "candidate_end": "2009-01-01",
+            "decision": "confirmed", "durable_spine_drop": 0.889681, "exact_pair_drop": 0.889681,
+            "exact_before_revid": 11, "exact_after_revid": 12,
+            "exact_before_timestamp": "2005-01-01T00:00:00Z",
+            "exact_after_timestamp": "2009-01-01T00:00:00Z",
+            "peak_pct": 40.0, "pwr_mass": 25419,
+        }
+
+        out = build._candidate_evaluations_receipt({"evaluated_candidates": [candidate]})
+
+        self.assertIn("Window ends:", out)
+        self.assertIn("two ends of the window, not one edit", out)
+        self.assertNotIn("Exact pair:", out)
+
+    def test_overview_reads_as_the_five_analysis_layers(self):
+        page = build.article_page("Water", build.Findings())
+
+        self.assertIn('id="layer-l1"', page)
+        self.assertIn('id="layer-l2"', page)
+        self.assertIn('id="layer-l25"', page)
+        self.assertIn('id="layer-l4"', page)
+        self.assertIn('id="layer-l5"', page)
+        self.assertIn(">L1</span>", page)
+        self.assertIn(">L2</span>", page)
+        self.assertIn(">L2.5</span>", page)
+        self.assertIn(">L4</span>", page)
+        self.assertIn(">L5</span>", page)
+        self.assertIn('id="tab-overview"', page)
+        self.assertIn('id="tab-diff"', page)
+        self.assertIn("Not run", page)
+        self.assertIn("not a separate question", page)
+
+    def test_withheld_stance_is_not_described_as_not_run(self):
+        page = build.article_page("Water", build.Findings(trust_report={
+            "published": [],
+            "withheld": [{
+                "article": "Water",
+                "artifact_kind": "stance",
+                "reason": "stance artifact lacks revision evidence",
+            }],
+        }))
+        layer = page.split('id="layer-l2"', 1)[1].split('id="layer-l25"', 1)[0]
+
+        self.assertIn("Withheld", layer)
+        self.assertIn("no revision evidence", layer)
+        self.assertNotIn("Not run", layer)
+
+    def test_later_withheld_stance_reason_wins(self):
+        page = build.article_page("Water", build.Findings(trust_report={
+            "published": [],
+            "withheld": [
+                {
+                    "article": "Water",
+                    "artifact_kind": "stance",
+                    "reason": "stable endpoint receipt is missing",
+                },
+                {
+                    "article": "Water",
+                    "artifact_kind": "stance",
+                    "reason": "stance artifact lacks revision evidence",
+                },
+            ],
+        }))
+        layer = page.split('id="layer-l2"', 1)[1].split('id="layer-l25"', 1)[0]
+
+        self.assertIn("no revision evidence", layer)
+        self.assertNotIn("revision receipt is missing", layer)
 
 
 if __name__ == "__main__":

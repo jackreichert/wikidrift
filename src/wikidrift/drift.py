@@ -490,7 +490,8 @@ def refine(article, con, snaps, members, present, idx_of_rev, peak):
                 f"  (exact pair carries {100 * pair_drop / interval_drop:.1f}% of the "
                 f"{coarse_span / 86400:.0f}d window drop — cannot localize meaningfully)"
             )
-        # Keep the measured pair drop on the receipt even though we refuse confirmation.
+        # The pair is not a localisation. The receipt keeps the measured drop so a large
+        # window collapse can still confirm as spread across the window.
         return {
             "unresolvable": True,
             "localisation_failure": "pair_span" if micro_span else "pair_share",
@@ -672,6 +673,11 @@ def backfill_attribution(article, con=None, persist=True, force=False):
         changed = confirmation.get("schema_version") != CONFIRMATION_SCHEMA_VERSION
         confirmation["schema_version"] = CONFIRMATION_SCHEMA_VERSION
         for episode in confirmation["confirmed_episodes"]:
+            if episode.get("status") in {"confirmed_distributed", "confirmed_unnamed"} or (
+                config.unnamed_rewrite_kind(episode) in {"spread", "too_short"}
+            ):
+                skipped += 1
+                continue
             if episode.get("attribution") and not force:
                 skipped += 1
                 continue
@@ -891,7 +897,7 @@ def _candidate_evaluation(candidate, confirmation):
         }
     if isinstance(confirmation, dict) and confirmation.get("unresolvable"):
         before, after = confirmation["before"], confirmation["after"]
-        return {
+        evaluation = {
             **evaluation,
             "exact_before_revid": before[0],
             "exact_before_timestamp": before[1],
@@ -900,6 +906,22 @@ def _candidate_evaluation(candidate, confirmation):
             "durable_spine_drop": round(confirmation["interval_drop"], 6),
             "exact_pair_drop": round(confirmation["pair_drop"], 6),
             "localisation_failure": confirmation.get("localisation_failure", "pair_span"),
+        }
+        kind = config.unnamed_rewrite_kind(evaluation)
+        if kind == "spread":
+            return {
+                **evaluation,
+                "decision": "confirmed_distributed",
+                "rejection_reason": None,
+            }
+        if kind == "too_short":
+            return {
+                **evaluation,
+                "decision": "confirmed_unnamed",
+                "rejection_reason": None,
+            }
+        return {
+            **evaluation,
             "decision": "rejected",
             "rejection_reason": "insufficient_revision_evidence",
         }
@@ -938,6 +960,23 @@ def _confirmed_episode(evaluation):
     }
 
 
+def _episode_from_evaluation(evaluation):
+    """Turn a passing receipt into an episode. A distributed pass names no single edit."""
+    episode = _confirmed_episode(evaluation)
+    decision = evaluation.get("decision")
+    if decision == "confirmed_distributed":
+        episode["status"] = "confirmed_distributed"
+        episode["localisation_failure"] = evaluation.get("localisation_failure") or "pair_share"
+        episode["exact_pair_drop"] = evaluation.get("exact_pair_drop")
+        return episode
+    if decision == "confirmed_unnamed":
+        episode["status"] = "confirmed_unnamed"
+        episode["localisation_failure"] = evaluation.get("localisation_failure") or "pair_span"
+        episode["exact_pair_drop"] = evaluation.get("exact_pair_drop")
+        return episode
+    return episode
+
+
 def _confirm_ranked_candidates(
     article, con, snaps, members, present, idx_of_rev, episodes, result, missing_snapshots,
 ):
@@ -954,10 +993,12 @@ def _confirm_ranked_candidates(
             conf = refine(article, con, snaps, members, present, idx_of_rev, span)
             evaluation = _candidate_evaluation(e, conf)
             result["evaluated_candidates"].append(evaluation)
-            if evaluation["decision"] == "confirmed":
-                confirmed.append((e, span, _confirmed_episode(evaluation)))
+            if evaluation["decision"] in {"confirmed", "confirmed_distributed", "confirmed_unnamed"}:
+                confirmed.append((e, span, _episode_from_evaluation(evaluation)))
 
-    if not confirmed:
+    # An unnamed primary window is a confirmation, and it does not locate one edit.
+    # Keep the rolling pass so an older localised episode is not dropped.
+    if not any(record.get("status") == "confirmed" for _, _, record in confirmed):
         rolling = non_overlapping_candidates(
             rolling_candidates(
                 snaps, members, present,
@@ -974,8 +1015,8 @@ def _confirm_ranked_candidates(
             conf = refine(article, con, snaps, members, present, idx_of_rev, span)
             evaluation = _candidate_evaluation(e, conf)
             result["evaluated_candidates"].append(evaluation)
-            if evaluation["decision"] == "confirmed":
-                confirmed.append((e, span, _confirmed_episode(evaluation)))
+            if evaluation["decision"] in {"confirmed", "confirmed_distributed", "confirmed_unnamed"}:
+                confirmed.append((e, span, _episode_from_evaluation(evaluation)))
     return confirmed
 
 
@@ -1086,6 +1127,18 @@ def analyze(article, con=None, persist=True):
             print(f"  • {e['start'][0]} → {e['end'][0]}  (~{int(e['abs']):,} PWR, age {e['age']:.1f}yr, "
                   f"peak {e['peak']:.0f}%, {record['source']})  [{_recency_tag(e['age'])}]")
         for index, (_episode, _span, record) in enumerate(confirmed):
+            if record.get("status") == "confirmed_distributed":
+                record["attribution"] = None
+                record["attribution_unavailable"] = (
+                    "no single edit carries enough of the window drop to credit an editor"
+                )
+                continue
+            if record.get("status") == "confirmed_unnamed":
+                record["attribution"] = None
+                record["attribution_unavailable"] = (
+                    "the sharpest edit is shorter than five minutes, so no editor is credited"
+                )
+                continue
             try:
                 attribution = attribute(article, con, record, render=index < 2)
                 if not isinstance(attribution, dict):

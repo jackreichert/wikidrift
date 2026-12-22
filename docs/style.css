@@ -168,6 +168,29 @@ h3{font-weight:600;font-size:1rem;margin:0}
 .signal-windows a{text-decoration:none}
 .signal-windows a:hover{text-decoration:underline}
 .signal-windows span{color:var(--faint);white-space:nowrap}
+.analysis-layers{
+  list-style:none;padding:0;margin:1.25rem 0 1.5rem;
+  display:flex;flex-direction:column;gap:0;
+}
+.analysis-layer{
+  padding:1rem 0 1.05rem;border-top:1px solid var(--line-strong);
+}
+.analysis-layer:last-child{border-bottom:1px solid var(--line-strong)}
+.layer-head{display:flex;align-items:baseline;gap:.75rem;margin:0 0 .25rem}
+.layer-id{
+  font-size:.72rem;letter-spacing:.12em;font-weight:700;color:var(--muted);
+  min-width:2.6rem;
+}
+.analysis-layer h3{font-size:1.05rem;font-weight:700;margin:0}
+.layer-state{
+  margin-left:auto;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;
+  font-weight:600;color:var(--muted);
+}
+.analysis-layer.missing .layer-state{font-weight:500}
+.layer-question{margin:.15rem 0 .55rem;color:var(--faint);max-width:46rem}
+.layer-note{margin:.35rem 0 0;max-width:46rem;color:var(--muted);font-size:.92rem}
+.analysis-layer .signal-grid{margin:.35rem 0 .2rem}
+.analysis-layer .signal-card{min-height:0;border-top:0;padding-top:0}
 .brief-sum{font-size:1rem;line-height:1.5;margin:.55rem 0 1rem;max-width:48rem}
 h2.subhead{font-size:1rem;margin:1.4em 0 .45em}
 .sections-note{margin:.85rem 0 .35rem}
@@ -228,6 +251,7 @@ h2.subhead{font-size:1rem;margin:1.4em 0 .45em}
   font-size:.82rem;font-variant-numeric:tabular-nums;
 }
 .drift-date{font-weight:600}
+.drift-span{display:block;font-weight:400;color:var(--dim);font-size:.7rem}
 .drift-track{
   position:relative;height:.65rem;background:var(--chrome);overflow:hidden;
   background-image:linear-gradient(to right,transparent 24.8%,var(--line-strong) 25%,transparent 25.2%,

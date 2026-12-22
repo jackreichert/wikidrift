@@ -49,7 +49,9 @@ from .thresholds import (  # noqa: F401
                       ROLLING_WINDOW_MONTHS,
                       SMOOTH_K,
                       confirmation_thresholds,
+                      is_distributed_rewrite,
                       sweep_thresholds,
+                      unnamed_rewrite_kind,
 )
 
 __all__ = [
@@ -101,6 +103,7 @@ __all__ = [
                       "citation_domains",
                       "confirmation_thresholds",
                       "get_json_retrying",
+                      "is_distributed_rewrite",
                       "load_findings",
                       "missing_corpus_db_message",
                       "normalize_article_arg",
@@ -108,5 +111,6 @@ __all__ = [
                       "session",
                       "slugify",
                       "sweep_thresholds",
+                      "unnamed_rewrite_kind",
                       "write_findings",
 ]
