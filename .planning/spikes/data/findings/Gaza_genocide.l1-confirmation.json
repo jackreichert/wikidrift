@@ -1,6 +1,7 @@
 {
+  "schema_version": 2,
   "article": "Gaza genocide",
-  "run_ts": "2026-07-19T17:19:39.803927+00:00",
+  "run_ts": "2026-12-21T17:47:23.809217+00:00",
   "corpus_horizon": {
     "snapshot_date": "2026-07-01",
     "snapshot_revid": 1362011806
@@ -9,24 +10,228 @@
     "confirm_drop": 0.2,
     "durable_quantile": 0.5,
     "min_cohort": 500,
-    "magnitude_floor": 25.0
+    "magnitude_floor": 25.0,
+    "min_pair_seconds": 300,
+    "min_coarse_span_seconds": 2592000,
+    "rolling_window_months": 12,
+    "rolling_tolerance_days": 35,
+    "rolling_drop": 20.0
   },
+  "sweep_thresholds": {
+    "min_confirmable_tokens": 1000,
+    "loss_floor": 15.0,
+    "gain_floor": 15.0,
+    "replacement_floor": 10.0,
+    "extreme_change": 50.0,
+    "review_mass_floor": 10000,
+    "high_mass_floor": 50000
+  },
+  "source_state": {
+    "article": "Gaza genocide",
+    "source_status": "current_complete",
+    "source_checked_at": "2026-12-21T17:40:59.453694+00:00",
+    "source_latest_revid": 1392669112,
+    "expected_snapshots": 6,
+    "loaded_snapshots": 6,
+    "reason": null
+  },
+  "coverage_status": "complete",
+  "coverage_endpoints_complete": true,
+  "missing_snapshots": [],
+  "excluded_intervals": [],
   "coarse_verdict": "PIVOT?",
-  "status": "confirmed",
-  "confirmed_episodes": [
+  "status": "not_confirmed",
+  "confirmed_episodes": [],
+  "evaluated_candidates": [
     {
-      "candidate_start": "2024-07-01",
+      "candidate_start": "2024-01-01",
       "candidate_end": "2026-01-01",
-      "candidate_before_revid": 1232016083,
+      "candidate_before_revid": 1193503661,
       "candidate_after_revid": 1330601202,
-      "before_revid": 1271306745,
-      "before_timestamp": "2025-01-23T13:00:52Z",
-      "after_revid": 1271364269,
-      "after_timestamp": "2025-01-23T18:49:55Z",
-      "durable_spine_drop": 0.741634,
-      "pwr_mass": 271444,
+      "source": "interval",
+      "pwr_mass": 273354,
       "peak_pct": 59.04,
-      "status": "confirmed"
+      "exact_before_revid": 1307167992,
+      "exact_before_timestamp": "2025-08-22T00:12:06Z",
+      "exact_after_revid": 1307169532,
+      "exact_after_timestamp": "2025-08-22T00:25:13Z",
+      "durable_spine_drop": -0.107358,
+      "exact_pair_drop": 0.022919,
+      "decision": "rejected",
+      "rejection_reason": "durable_spine_drop_below_threshold"
+    }
+  ],
+  "interval_profile": [
+    {
+      "start": "2024-01-01",
+      "end": "2024-07-01",
+      "size": 9119,
+      "pwr_loss": 20.95,
+      "pwr_removed": 1910,
+      "pwr_gain": 871.56,
+      "pwr_added": 79478,
+      "pwr_retained": 79.05,
+      "replacement_candidate": 20.95,
+      "replacement_pwr": 1910,
+      "confirmable": true,
+      "mature": true,
+      "eligible": true,
+      "anomaly_types": [
+        "loss",
+        "gain",
+        "replacement"
+      ],
+      "priority": "high"
+    },
+    {
+      "start": "2024-07-01",
+      "end": "2025-01-01",
+      "size": 86687,
+      "pwr_loss": 18.52,
+      "pwr_removed": 17389,
+      "pwr_gain": 70.73,
+      "pwr_added": 66415,
+      "pwr_retained": 81.48,
+      "replacement_candidate": 18.52,
+      "replacement_pwr": 17389,
+      "confirmable": true,
+      "mature": true,
+      "eligible": true,
+      "anomaly_types": [
+        "loss",
+        "gain",
+        "replacement"
+      ],
+      "priority": "high"
+    },
+    {
+      "start": "2025-01-01",
+      "end": "2025-07-01",
+      "size": 137059,
+      "pwr_loss": 34.15,
+      "pwr_removed": 72939,
+      "pwr_gain": 35.44,
+      "pwr_added": 75701,
+      "pwr_retained": 65.85,
+      "replacement_candidate": 34.15,
+      "replacement_pwr": 72939,
+      "confirmable": true,
+      "mature": true,
+      "eligible": true,
+      "anomaly_types": [
+        "loss",
+        "gain",
+        "replacement"
+      ],
+      "priority": "high"
+    },
+    {
+      "start": "2025-07-01",
+      "end": "2026-01-01",
+      "size": 165883,
+      "pwr_loss": 59.04,
+      "pwr_removed": 181116,
+      "pwr_gain": 20.82,
+      "pwr_added": 63863,
+      "pwr_retained": 40.96,
+      "replacement_candidate": 20.82,
+      "replacement_pwr": 63863,
+      "confirmable": true,
+      "mature": true,
+      "eligible": true,
+      "anomaly_types": [
+        "loss",
+        "gain",
+        "replacement"
+      ],
+      "priority": "high"
+    },
+    {
+      "start": "2026-01-01",
+      "end": "2026-07-01",
+      "size": 120535,
+      "pwr_loss": 2.64,
+      "pwr_removed": 6640,
+      "pwr_gain": 9.95,
+      "pwr_added": 25079,
+      "pwr_retained": 97.36,
+      "replacement_candidate": 2.64,
+      "replacement_pwr": 6640,
+      "confirmable": true,
+      "mature": true,
+      "eligible": true,
+      "anomaly_types": [],
+      "priority": "review"
+    }
+  ],
+  "sweep_candidates": [
+    {
+      "start": "2024-01-01",
+      "end": "2024-07-01",
+      "anomaly_types": [
+        "loss",
+        "gain",
+        "replacement"
+      ],
+      "priority": "high",
+      "decision": "pending_confirmation",
+      "pwr_loss": 20.95,
+      "pwr_removed": 1910,
+      "pwr_gain": 871.56,
+      "pwr_added": 79478,
+      "replacement_candidate": 20.95,
+      "replacement_pwr": 1910
+    },
+    {
+      "start": "2024-07-01",
+      "end": "2025-01-01",
+      "anomaly_types": [
+        "loss",
+        "gain",
+        "replacement"
+      ],
+      "priority": "high",
+      "decision": "pending_confirmation",
+      "pwr_loss": 18.52,
+      "pwr_removed": 17389,
+      "pwr_gain": 70.73,
+      "pwr_added": 66415,
+      "replacement_candidate": 18.52,
+      "replacement_pwr": 17389
+    },
+    {
+      "start": "2025-01-01",
+      "end": "2025-07-01",
+      "anomaly_types": [
+        "loss",
+        "gain",
+        "replacement"
+      ],
+      "priority": "high",
+      "decision": "pending_confirmation",
+      "pwr_loss": 34.15,
+      "pwr_removed": 72939,
+      "pwr_gain": 35.44,
+      "pwr_added": 75701,
+      "replacement_candidate": 34.15,
+      "replacement_pwr": 72939
+    },
+    {
+      "start": "2025-07-01",
+      "end": "2026-01-01",
+      "anomaly_types": [
+        "loss",
+        "gain",
+        "replacement"
+      ],
+      "priority": "high",
+      "decision": "pending_confirmation",
+      "pwr_loss": 59.04,
+      "pwr_removed": 181116,
+      "pwr_gain": 20.82,
+      "pwr_added": 63863,
+      "replacement_candidate": 20.82,
+      "replacement_pwr": 63863
     }
   ]
 }
