@@ -460,7 +460,6 @@ Feature: Reviewing a topic on its article page
       When the topic page is generated
       Then every "#" link in the Overview targets a tab panel on the same page
 
-    @bug
     Scenario: The Overview wording signal agrees with a Vocabulary tab built from several events
       Given a lexical artifact with events whose divergence is 0.50
       When the topic page is generated
