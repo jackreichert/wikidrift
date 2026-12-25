@@ -189,26 +189,55 @@ def resolve_l1_state(verdict, confirmation, current_horizon, source_state=None, 
     }
 
 
+def _analysis_window(record):
+    """One durable window for the follow-on checks.
+
+    ``before_revid`` stays the closest edit. ``candidate_before_revid`` is the text at
+    the start of the window, which those checks compare.
+    """
+    return {
+        "start": record.get("candidate_start") or record.get("start"),
+        "end": record.get("candidate_end") or record.get("end"),
+        "pwr_mass": record.get("pwr_mass"),
+        "status": "confirmed",
+        "naming": config.unnamed_rewrite_kind(record),
+        "candidate_before_revid": record.get("candidate_before_revid"),
+        "candidate_after_revid": record.get("candidate_after_revid"),
+        "before_revid": record.get("before_revid") or record.get("exact_before_revid"),
+        "before_timestamp": record.get("before_timestamp") or record.get("exact_before_timestamp"),
+        "after_revid": record.get("after_revid") or record.get("exact_after_revid"),
+        "after_timestamp": record.get("after_timestamp") or record.get("exact_after_timestamp"),
+        "durable_spine_drop": record.get("durable_spine_drop"),
+    }
+
+
 def _confirmed_windows(confirmation, current_horizon):
-    """Return every exact confirmed window when the corpus horizon is still current."""
-    if not confirmation or confirmation.get("status") != "confirmed":
+    """Return every durable window when the corpus horizon is still current.
+
+    A named episode and an unnamed window are separate analyses. A window saved only as
+    a rejected candidate still counts when the measured drop is a spread or too-short
+    confirmation. Snapshot steps inside a window are not returned.
+    """
+    if not confirmation or confirmation.get("status") not in {"confirmed", "not_confirmed"}:
         return []
     if not confirmation_is_fresh(confirmation, current_horizon):
         return []
-    episodes = confirmation.get("confirmed_episodes") or []
-    return [{
-        "start": episode["candidate_start"], "end": episode["candidate_end"],
-        "pwr_mass": episode["pwr_mass"], "status": "confirmed",
-        # Coarse window endpoints for lead/framing comparison (often years apart).
-        "candidate_before_revid": episode.get("candidate_before_revid"),
-        "candidate_after_revid": episode.get("candidate_after_revid"),
-        # Exact rewrite burst where the durable spine collapsed (often minutes).
-        "before_revid": episode["before_revid"],
-        "before_timestamp": episode["before_timestamp"],
-        "after_revid": episode["after_revid"],
-        "after_timestamp": episode["after_timestamp"],
-        "durable_spine_drop": episode["durable_spine_drop"],
-    } for episode in episodes]
+    windows = []
+    seen = set()
+    for episode in confirmation.get("confirmed_episodes") or []:
+        window = _analysis_window(episode)
+        key = (window["start"], window["end"])
+        seen.add(key)
+        windows.append(window)
+    for candidate in confirmation.get("evaluated_candidates") or []:
+        key = (candidate.get("candidate_start"), candidate.get("candidate_end"))
+        if key in seen:
+            continue
+        if config.unnamed_rewrite_kind(candidate) not in {"spread", "too_short"}:
+            continue
+        seen.add(key)
+        windows.append(_analysis_window(candidate))
+    return windows
 
 
 def _confirmed_window(confirmation, current_horizon):
@@ -403,7 +432,10 @@ def analyze_confirmed_episodes(
                 "factcheck",
                 lambda window=window, lexical_result=lexical_result: l5_factcheck.factcheck(
                     article,
-                    ts=window["after_timestamp"],
+                    ts=(
+                        f"{window['end']}T00:00:00Z"
+                        if window.get("end") else window["after_timestamp"]
+                    ),
                     client=client,
                     context={"lexical": lexical_result or {}},
                     persist=False,
@@ -435,8 +467,10 @@ def framing_windows(article):
         verdict = drift.verdict_dict(con, article)
         source_state = provenance.load_source_state(con, article)
         state = resolve_l1_state(verdict, confirmation, horizon, source_state)
-        if state["resolved_status"] == "confirmed":
-            return _confirmed_windows(confirmation, horizon)
+        if state["resolved_status"] in {"confirmed", "not_confirmed"}:
+            windows = _confirmed_windows(confirmation, horizon)
+            if state["resolved_status"] == "confirmed" or windows:
+                return windows
         if state["resolved_status"] == "candidate":
             candidate = _pivot_window(verdict)
             return [candidate] if candidate else []

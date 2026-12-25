@@ -1,301 +1,963 @@
 {
   "article": "Bar Kokhba Revolt",
-  "span": "2025-01-01 -> 2025-07-01 (around L1 pivot ~2025-01-01)",
-  "pivot": "2025-01-01",
+  "mode": "pivot_relative",
+  "requested_mode": "pivot_relative",
+  "adequate": true,
+  "adequacy_reason": null,
+  "size_ratio": 1.0346,
+  "interval_source": "window_endpoints",
+  "span": "2013-07-01 -> 2014-07-01 (rewrite window)",
+  "pivot": "2013-07-01",
   "before": {
-    "date": "2025-01-01",
-    "rev": 1264634404,
-    "tokens": 5835
+    "date": "2013-07-01",
+    "rev": 563545237,
+    "tokens": 1646
   },
   "after": {
-    "date": "2025-07-01",
-    "rev": 1298257238,
-    "tokens": 7878
+    "date": "2014-07-01",
+    "rev": 615217396,
+    "tokens": 1703
   },
-  "js_divergence": 0.0938,
+  "js_divergence": 0.0629,
   "overrepresented_after_terms": [
     {
-      "term": "control",
+      "term": "mohr",
       "before": 0,
+      "after": 3,
+      "delta": 3,
+      "log_odds": 1.9136
+    },
+    {
+      "term": "taanith",
+      "before": 0,
+      "after": 3,
+      "delta": 3,
+      "log_odds": 1.9136
+    },
+    {
+      "term": "peter",
+      "before": 1,
       "after": 5,
-      "delta": 5,
-      "log_odds": 2.0984
+      "delta": 4,
+      "log_odds": 1.2676
     },
     {
-      "term": "imperial",
-      "before": 0,
+      "term": "schäfer",
+      "before": 1,
       "after": 5,
-      "delta": 5,
-      "log_odds": 2.0984
+      "delta": 4,
+      "log_odds": 1.2676
     },
     {
-      "term": "reflected",
-      "before": 0,
+      "term": "reconsidered",
+      "before": 1,
+      "after": 4,
+      "delta": 3,
+      "log_odds": 1.0663
+    },
+    {
+      "term": "world",
+      "before": 1,
+      "after": 3,
+      "delta": 2,
+      "log_odds": 0.8144
+    },
+    {
+      "term": "judean",
+      "before": 2,
       "after": 5,
-      "delta": 5,
-      "log_odds": 2.0984
-    },
-    {
-      "term": "whose",
-      "before": 0,
-      "after": 5,
-      "delta": 5,
-      "log_odds": 2.0984
-    },
-    {
-      "term": "conditions",
-      "before": 0,
-      "after": 4,
-      "delta": 4,
-      "log_odds": 1.8976
-    },
-    {
-      "term": "devastating",
-      "before": 0,
-      "after": 4,
-      "delta": 4,
-      "log_odds": 1.8976
-    },
-    {
-      "term": "figure",
-      "before": 0,
-      "after": 4,
-      "delta": 4,
-      "log_odds": 1.8976
-    },
-    {
-      "term": "hopes",
-      "before": 0,
-      "after": 4,
-      "delta": 4,
-      "log_odds": 1.8976
-    },
-    {
-      "term": "limited",
-      "before": 0,
-      "after": 4,
-      "delta": 4,
-      "log_odds": 1.8976
-    },
-    {
-      "term": "lost",
-      "before": 0,
-      "after": 4,
-      "delta": 4,
-      "log_odds": 1.8976
-    },
-    {
-      "term": "presents",
-      "before": 0,
-      "after": 4,
-      "delta": 4,
-      "log_odds": 1.8976
-    },
-    {
-      "term": "shaped",
-      "before": 0,
-      "after": 4,
-      "delta": 4,
-      "log_odds": 1.8976
-    },
-    {
-      "term": "suggest",
-      "before": 0,
-      "after": 4,
-      "delta": 4,
-      "log_odds": 1.8976
-    },
-    {
-      "term": "access",
-      "before": 0,
-      "after": 3,
       "delta": 3,
-      "log_odds": 1.6461
+      "log_odds": 0.7561
     },
     {
-      "term": "argues",
-      "before": 0,
-      "after": 3,
+      "term": "see",
+      "before": 3,
+      "after": 6,
       "delta": 3,
-      "log_odds": 1.6461
+      "log_odds": 0.5867
     },
     {
-      "term": "broader",
-      "before": 0,
-      "after": 3,
-      "delta": 3,
-      "log_odds": 1.6461
+      "term": "historians",
+      "before": 2,
+      "after": 4,
+      "delta": 2,
+      "log_odds": 0.5549
     },
     {
-      "term": "case",
-      "before": 0,
-      "after": 3,
-      "delta": 3,
-      "log_odds": 1.6461
+      "term": "however",
+      "before": 2,
+      "after": 4,
+      "delta": 2,
+      "log_odds": 0.5549
     },
     {
-      "term": "compiled",
-      "before": 0,
-      "after": 3,
-      "delta": 3,
-      "log_odds": 1.6461
+      "term": "killed",
+      "before": 2,
+      "after": 4,
+      "delta": 2,
+      "log_odds": 0.5549
     },
     {
-      "term": "decision",
-      "before": 0,
-      "after": 3,
-      "delta": 3,
-      "log_odds": 1.6461
+      "term": "legion",
+      "before": 2,
+      "after": 4,
+      "delta": 2,
+      "log_odds": 0.5549
     },
     {
-      "term": "decrees",
-      "before": 0,
-      "after": 3,
-      "delta": 3,
-      "log_odds": 1.6461
+      "term": "although",
+      "before": 1,
+      "after": 2,
+      "delta": 1,
+      "log_odds": 0.4774
+    },
+    {
+      "term": "annihilation",
+      "before": 1,
+      "after": 2,
+      "delta": 1,
+      "log_odds": 0.4774
+    },
+    {
+      "term": "arab",
+      "before": 1,
+      "after": 2,
+      "delta": 1,
+      "log_odds": 0.4774
+    },
+    {
+      "term": "archaeological",
+      "before": 1,
+      "after": 2,
+      "delta": 1,
+      "log_odds": 0.4774
+    },
+    {
+      "term": "area",
+      "before": 1,
+      "after": 2,
+      "delta": 1,
+      "log_odds": 0.4774
+    },
+    {
+      "term": "avi",
+      "before": 1,
+      "after": 2,
+      "delta": 1,
+      "log_odds": 0.4774
+    },
+    {
+      "term": "babylonian",
+      "before": 1,
+      "after": 2,
+      "delta": 1,
+      "log_odds": 0.4774
+    },
+    {
+      "term": "ban",
+      "before": 1,
+      "after": 2,
+      "delta": 1,
+      "log_odds": 0.4774
     }
   ],
   "underrepresented_after_terms": [
     {
-      "term": "electrum",
+      "term": "category",
+      "before": 10,
+      "after": 1,
+      "delta": -9,
+      "log_odds": -1.9854
+    },
+    {
+      "term": "katz",
+      "before": 3,
+      "after": 0,
+      "delta": -3,
+      "log_odds": -1.9818
+    },
+    {
+      "term": "judaea",
+      "before": 4,
+      "after": 1,
+      "delta": -3,
+      "log_odds": -1.1345
+    },
+    {
+      "term": "numbers",
+      "before": 4,
+      "after": 1,
+      "delta": -3,
+      "log_odds": -1.1345
+    },
+    {
+      "term": "center",
       "before": 5,
-      "after": 0,
-      "delta": -5,
-      "log_odds": -2.6989
-    },
-    {
-      "term": "art",
-      "before": 3,
-      "after": 0,
-      "delta": -3,
-      "log_odds": -2.2466
-    },
-    {
-      "term": "bce",
-      "before": 3,
-      "after": 0,
-      "delta": -3,
-      "log_odds": -2.2466
-    },
-    {
-      "term": "colonia",
-      "before": 3,
-      "after": 0,
-      "delta": -3,
-      "log_odds": -2.2466
-    },
-    {
-      "term": "ejournals",
-      "before": 3,
-      "after": 0,
-      "delta": -3,
-      "log_odds": -2.2466
-    },
-    {
-      "term": "http",
-      "before": 3,
-      "after": 0,
-      "delta": -3,
-      "log_odds": -2.2466
-    },
-    {
-      "term": "majority",
-      "before": 3,
-      "after": 0,
-      "delta": -3,
-      "log_odds": -2.2466
-    },
-    {
-      "term": "proximate",
-      "before": 3,
-      "after": 0,
-      "delta": -3,
-      "log_odds": -2.2466
-    },
-    {
-      "term": "www",
-      "before": 3,
-      "after": 0,
-      "delta": -3,
-      "log_odds": -2.2466
-    },
-    {
-      "term": "fact",
-      "before": 4,
-      "after": 1,
-      "delta": -3,
-      "log_odds": -1.3993
-    },
-    {
-      "term": "results",
-      "before": 4,
-      "after": 1,
-      "delta": -3,
-      "log_odds": -1.3993
-    },
-    {
-      "term": "julian",
-      "before": 6,
       "after": 2,
-      "delta": -4,
-      "log_odds": -1.2565
+      "delta": -3,
+      "log_odds": -0.8244
     },
     {
-      "term": "accepted",
-      "before": 3,
-      "after": 1,
-      "delta": -2,
-      "log_odds": -1.1479
+      "term": "century",
+      "before": 5,
+      "after": 2,
+      "delta": -3,
+      "log_odds": -0.8244
     },
     {
-      "term": "aqraba",
-      "before": 3,
-      "after": 1,
-      "delta": -2,
-      "log_odds": -1.1479
+      "term": "kochba",
+      "before": 5,
+      "after": 2,
+      "delta": -3,
+      "log_odds": -0.8244
     },
     {
-      "term": "back",
-      "before": 3,
-      "after": 1,
+      "term": "land",
+      "before": 4,
+      "after": 2,
       "delta": -2,
-      "log_odds": -1.1479
+      "log_odds": -0.6231
     },
     {
-      "term": "best",
-      "before": 3,
-      "after": 1,
+      "term": "sanhedrin",
+      "before": 4,
+      "after": 2,
       "delta": -2,
-      "log_odds": -1.1479
+      "log_odds": -0.6231
     },
     {
-      "term": "caverns",
-      "before": 3,
+      "term": "beginning",
+      "before": 2,
       "after": 1,
-      "delta": -2,
-      "log_odds": -1.1479
+      "delta": -1,
+      "log_odds": -0.5455
     },
     {
-      "term": "conservative",
-      "before": 3,
+      "term": "coins",
+      "before": 2,
       "after": 1,
-      "delta": -2,
-      "log_odds": -1.1479
+      "delta": -1,
+      "log_odds": -0.5455
     },
     {
-      "term": "disastrous",
-      "before": 3,
+      "term": "compiled",
+      "before": 2,
       "after": 1,
-      "delta": -2,
-      "log_odds": -1.1479
+      "delta": -1,
+      "log_odds": -0.5455
     },
     {
-      "term": "districts",
-      "before": 3,
+      "term": "completed",
+      "before": 2,
       "after": 1,
-      "delta": -2,
-      "log_odds": -1.1479
+      "delta": -1,
+      "log_odds": -0.5455
+    },
+    {
+      "term": "conflicts",
+      "before": 2,
+      "after": 1,
+      "delta": -1,
+      "log_odds": -0.5455
+    },
+    {
+      "term": "destruction",
+      "before": 2,
+      "after": 1,
+      "delta": -1,
+      "log_odds": -0.5455
+    },
+    {
+      "term": "diaspora",
+      "before": 2,
+      "after": 1,
+      "delta": -1,
+      "log_odds": -0.5455
+    },
+    {
+      "term": "east",
+      "before": 2,
+      "after": 1,
+      "delta": -1,
+      "log_odds": -0.5455
+    },
+    {
+      "term": "emperors",
+      "before": 2,
+      "after": 1,
+      "delta": -1,
+      "log_odds": -0.5455
+    },
+    {
+      "term": "especially",
+      "before": 2,
+      "after": 1,
+      "delta": -1,
+      "log_odds": -0.5455
+    },
+    {
+      "term": "five",
+      "before": 2,
+      "after": 1,
+      "delta": -1,
+      "log_odds": -0.5455
     }
   ],
-  "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict."
+  "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict.",
+  "analysed_at": "2026-12-22T22:48:05.778166+00:00",
+  "schema_version": 1,
+  "analysis_scope": "confirmed_episodes",
+  "episode_count": 2,
+  "episodes": [
+    {
+      "article": "Bar Kokhba Revolt",
+      "mode": "pivot_relative",
+      "requested_mode": "pivot_relative",
+      "adequate": true,
+      "adequacy_reason": null,
+      "size_ratio": 1.0346,
+      "interval_source": "window_endpoints",
+      "span": "2013-07-01 -> 2014-07-01 (rewrite window)",
+      "pivot": "2013-07-01",
+      "before": {
+        "date": "2013-07-01",
+        "rev": 563545237,
+        "tokens": 1646
+      },
+      "after": {
+        "date": "2014-07-01",
+        "rev": 615217396,
+        "tokens": 1703
+      },
+      "js_divergence": 0.0629,
+      "overrepresented_after_terms": [
+        {
+          "term": "mohr",
+          "before": 0,
+          "after": 3,
+          "delta": 3,
+          "log_odds": 1.9136
+        },
+        {
+          "term": "taanith",
+          "before": 0,
+          "after": 3,
+          "delta": 3,
+          "log_odds": 1.9136
+        },
+        {
+          "term": "peter",
+          "before": 1,
+          "after": 5,
+          "delta": 4,
+          "log_odds": 1.2676
+        },
+        {
+          "term": "schäfer",
+          "before": 1,
+          "after": 5,
+          "delta": 4,
+          "log_odds": 1.2676
+        },
+        {
+          "term": "reconsidered",
+          "before": 1,
+          "after": 4,
+          "delta": 3,
+          "log_odds": 1.0663
+        },
+        {
+          "term": "world",
+          "before": 1,
+          "after": 3,
+          "delta": 2,
+          "log_odds": 0.8144
+        },
+        {
+          "term": "judean",
+          "before": 2,
+          "after": 5,
+          "delta": 3,
+          "log_odds": 0.7561
+        },
+        {
+          "term": "see",
+          "before": 3,
+          "after": 6,
+          "delta": 3,
+          "log_odds": 0.5867
+        },
+        {
+          "term": "historians",
+          "before": 2,
+          "after": 4,
+          "delta": 2,
+          "log_odds": 0.5549
+        },
+        {
+          "term": "however",
+          "before": 2,
+          "after": 4,
+          "delta": 2,
+          "log_odds": 0.5549
+        },
+        {
+          "term": "killed",
+          "before": 2,
+          "after": 4,
+          "delta": 2,
+          "log_odds": 0.5549
+        },
+        {
+          "term": "legion",
+          "before": 2,
+          "after": 4,
+          "delta": 2,
+          "log_odds": 0.5549
+        },
+        {
+          "term": "although",
+          "before": 1,
+          "after": 2,
+          "delta": 1,
+          "log_odds": 0.4774
+        },
+        {
+          "term": "annihilation",
+          "before": 1,
+          "after": 2,
+          "delta": 1,
+          "log_odds": 0.4774
+        },
+        {
+          "term": "arab",
+          "before": 1,
+          "after": 2,
+          "delta": 1,
+          "log_odds": 0.4774
+        },
+        {
+          "term": "archaeological",
+          "before": 1,
+          "after": 2,
+          "delta": 1,
+          "log_odds": 0.4774
+        },
+        {
+          "term": "area",
+          "before": 1,
+          "after": 2,
+          "delta": 1,
+          "log_odds": 0.4774
+        },
+        {
+          "term": "avi",
+          "before": 1,
+          "after": 2,
+          "delta": 1,
+          "log_odds": 0.4774
+        },
+        {
+          "term": "babylonian",
+          "before": 1,
+          "after": 2,
+          "delta": 1,
+          "log_odds": 0.4774
+        },
+        {
+          "term": "ban",
+          "before": 1,
+          "after": 2,
+          "delta": 1,
+          "log_odds": 0.4774
+        }
+      ],
+      "underrepresented_after_terms": [
+        {
+          "term": "category",
+          "before": 10,
+          "after": 1,
+          "delta": -9,
+          "log_odds": -1.9854
+        },
+        {
+          "term": "katz",
+          "before": 3,
+          "after": 0,
+          "delta": -3,
+          "log_odds": -1.9818
+        },
+        {
+          "term": "judaea",
+          "before": 4,
+          "after": 1,
+          "delta": -3,
+          "log_odds": -1.1345
+        },
+        {
+          "term": "numbers",
+          "before": 4,
+          "after": 1,
+          "delta": -3,
+          "log_odds": -1.1345
+        },
+        {
+          "term": "center",
+          "before": 5,
+          "after": 2,
+          "delta": -3,
+          "log_odds": -0.8244
+        },
+        {
+          "term": "century",
+          "before": 5,
+          "after": 2,
+          "delta": -3,
+          "log_odds": -0.8244
+        },
+        {
+          "term": "kochba",
+          "before": 5,
+          "after": 2,
+          "delta": -3,
+          "log_odds": -0.8244
+        },
+        {
+          "term": "land",
+          "before": 4,
+          "after": 2,
+          "delta": -2,
+          "log_odds": -0.6231
+        },
+        {
+          "term": "sanhedrin",
+          "before": 4,
+          "after": 2,
+          "delta": -2,
+          "log_odds": -0.6231
+        },
+        {
+          "term": "beginning",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "coins",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "compiled",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "completed",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "conflicts",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "destruction",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "diaspora",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "east",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "emperors",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "especially",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        },
+        {
+          "term": "five",
+          "before": 2,
+          "after": 1,
+          "delta": -1,
+          "log_odds": -0.5455
+        }
+      ],
+      "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict.",
+      "analysed_at": "2026-12-22T22:48:05.778166+00:00",
+      "episode_id": "569773103-572168699",
+      "episode_index": 1,
+      "episode_window": {
+        "start": "2013-07-01",
+        "end": "2014-07-01",
+        "pwr_mass": 13769,
+        "status": "confirmed",
+        "naming": null,
+        "candidate_before_revid": 563545237,
+        "candidate_after_revid": 615217396,
+        "before_revid": 569773103,
+        "before_timestamp": "2013-08-22T20:37:38Z",
+        "after_revid": 572168699,
+        "after_timestamp": "2013-09-09T09:54:42Z",
+        "durable_spine_drop": 0.212131
+      },
+      "analysis_status": "available"
+    },
+    {
+      "article": "Bar Kokhba Revolt",
+      "mode": "pivot_relative",
+      "requested_mode": "pivot_relative",
+      "adequate": true,
+      "adequacy_reason": null,
+      "size_ratio": 1.211,
+      "interval_source": "window_endpoints",
+      "span": "2025-01-01 -> 2026-07-01 (rewrite window)",
+      "pivot": "2025-01-01",
+      "before": {
+        "date": "2025-01-01",
+        "rev": 1264634404,
+        "tokens": 5835
+      },
+      "after": {
+        "date": "2026-07-01",
+        "rev": 1362729298,
+        "tokens": 7066
+      },
+      "js_divergence": 0.2162,
+      "overrepresented_after_terms": [
+        {
+          "term": "official",
+          "before": 0,
+          "after": 10,
+          "delta": 10,
+          "log_odds": 2.8545
+        },
+        {
+          "term": "displacement",
+          "before": 0,
+          "after": 6,
+          "delta": 6,
+          "log_odds": 2.3744
+        },
+        {
+          "term": "probably",
+          "before": 0,
+          "after": 6,
+          "delta": 6,
+          "log_odds": 2.3744
+        },
+        {
+          "term": "served",
+          "before": 0,
+          "after": 6,
+          "delta": 6,
+          "log_odds": 2.3744
+        },
+        {
+          "term": "attested",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "conditions",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "documented",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "drawn",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "interpreted",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "passage",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "practices",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "reflect",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "reflected",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "renaming",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "samaritans",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "shimon",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "suggest",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "weights",
+          "before": 0,
+          "after": 5,
+          "delta": 5,
+          "log_odds": 2.2072
+        },
+        {
+          "term": "approximately",
+          "before": 0,
+          "after": 4,
+          "delta": 4,
+          "log_odds": 2.0064
+        },
+        {
+          "term": "artifacts",
+          "before": 0,
+          "after": 4,
+          "delta": 4,
+          "log_odds": 2.0064
+        }
+      ],
+      "underrepresented_after_terms": [
+        {
+          "term": "university",
+          "before": 15,
+          "after": 0,
+          "delta": -15,
+          "log_odds": -3.628
+        },
+        {
+          "term": "vol",
+          "before": 14,
+          "after": 0,
+          "delta": -14,
+          "log_odds": -3.5611
+        },
+        {
+          "term": "judean",
+          "before": 11,
+          "after": 0,
+          "delta": -11,
+          "log_odds": -3.3288
+        },
+        {
+          "term": "mohr",
+          "before": 10,
+          "after": 0,
+          "delta": -10,
+          "log_odds": -3.2376
+        },
+        {
+          "term": "reconsidered",
+          "before": 9,
+          "after": 0,
+          "delta": -9,
+          "log_odds": -3.1374
+        },
+        {
+          "term": "cambridge",
+          "before": 8,
+          "after": 0,
+          "delta": -8,
+          "log_odds": -3.026
+        },
+        {
+          "term": "rabbinical",
+          "before": 7,
+          "after": 0,
+          "delta": -7,
+          "log_odds": -2.9007
+        },
+        {
+          "term": "studies",
+          "before": 7,
+          "after": 0,
+          "delta": -7,
+          "log_odds": -2.9007
+        },
+        {
+          "term": "volume",
+          "before": 7,
+          "after": 0,
+          "delta": -7,
+          "log_odds": -2.9007
+        },
+        {
+          "term": "archaeology",
+          "before": 6,
+          "after": 0,
+          "delta": -6,
+          "log_odds": -2.7574
+        },
+        {
+          "term": "edited",
+          "before": 6,
+          "after": 0,
+          "delta": -6,
+          "log_odds": -2.7574
+        },
+        {
+          "term": "eds",
+          "before": 6,
+          "after": 0,
+          "delta": -6,
+          "log_odds": -2.7574
+        },
+        {
+          "term": "journal",
+          "before": 6,
+          "after": 0,
+          "delta": -6,
+          "log_odds": -2.7574
+        },
+        {
+          "term": "julian",
+          "before": 6,
+          "after": 0,
+          "delta": -6,
+          "log_odds": -2.7574
+        },
+        {
+          "term": "cohorts",
+          "before": 5,
+          "after": 0,
+          "delta": -5,
+          "log_odds": -2.5902
+        },
+        {
+          "term": "electrum",
+          "before": 5,
+          "after": 0,
+          "delta": -5,
+          "log_odds": -2.5902
+        },
+        {
+          "term": "europe",
+          "before": 5,
+          "after": 0,
+          "delta": -5,
+          "log_odds": -2.5902
+        },
+        {
+          "term": "hardcover",
+          "before": 5,
+          "after": 0,
+          "delta": -5,
+          "log_odds": -2.5902
+        },
+        {
+          "term": "siebeck",
+          "before": 5,
+          "after": 0,
+          "delta": -5,
+          "log_odds": -2.5902
+        },
+        {
+          "term": "archeological",
+          "before": 4,
+          "after": 0,
+          "delta": -4,
+          "log_odds": -2.3893
+        }
+      ],
+      "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict.",
+      "analysed_at": "2026-12-22T22:48:05.785125+00:00",
+      "episode_id": "1300661489-1300666578",
+      "episode_index": 2,
+      "episode_window": {
+        "start": "2025-01-01",
+        "end": "2026-07-01",
+        "pwr_mass": 311631,
+        "status": "confirmed",
+        "naming": "spread",
+        "candidate_before_revid": 1264634404,
+        "candidate_after_revid": 1362729298,
+        "before_revid": 1300661489,
+        "before_timestamp": "2025-07-15T17:38:17Z",
+        "after_revid": 1300666578,
+        "after_timestamp": "2025-07-15T18:22:34Z",
+        "durable_spine_drop": 0.876579
+      },
+      "analysis_status": "available"
+    }
+  ]
 }
