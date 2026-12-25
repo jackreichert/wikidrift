@@ -101,22 +101,52 @@ def _log_odds(before_counts, after_counts, alpha=0.5, min_total=3, top_n=20):
     return over_after[:top_n], under_after[:top_n]
 
 
-def _window_revs(con, article, mode="whole_history", window=None):
-    """Select an explicit confirmed pair or whole-history snapshot endpoints."""
-    if mode == "pivot_relative":
-        if not window or window.get("status") != "confirmed":
-            return None
-        before_timestamp = window.get("before_timestamp")
-        after_timestamp = window.get("after_timestamp")
+def comparison_bounds(window):
+    """Select the two texts for one durable window.
+
+    The comparison is the start and end of the window. A shorter edit inside the window
+    stays on the rewrite receipt. When the window ends were not saved, the exact pair is
+    the only available comparison.
+    """
+    if not window or window.get("status") != "confirmed":
+        return None
+    before_rev = window.get("candidate_before_revid")
+    after_rev = window.get("candidate_after_revid")
+    start = window.get("start")
+    end = window.get("end")
+    if before_rev and after_rev:
+        if start and end:
+            span = f"{start} -> {end} (rewrite window)"
+        else:
+            span = f"rev {before_rev} -> rev {after_rev} (rewrite window)"
         return {
-            "before_date": before_timestamp[:10] if before_timestamp else None,
-            "before_rev": window["before_revid"],
-            "after_date": after_timestamp[:10] if after_timestamp else None,
-            "after_rev": window["after_revid"],
-            "pivot": window.get("start"),
-            "interval_source": "exact_confirmation",
-            "span": f"rev {window['before_revid']} -> rev {window['after_revid']} (exact confirmation)",
+            "before_date": start,
+            "before_rev": before_rev,
+            "after_date": end,
+            "after_rev": after_rev,
+            "pivot": start,
+            "interval_source": "window_endpoints",
+            "span": span,
         }
+    if not window.get("before_revid") or not window.get("after_revid"):
+        return None
+    before_timestamp = window.get("before_timestamp")
+    after_timestamp = window.get("after_timestamp")
+    return {
+        "before_date": before_timestamp[:10] if before_timestamp else None,
+        "before_rev": window["before_revid"],
+        "after_date": after_timestamp[:10] if after_timestamp else None,
+        "after_rev": window["after_revid"],
+        "pivot": window.get("start"),
+        "interval_source": "exact_confirmation",
+        "span": f"rev {window['before_revid']} -> rev {window['after_revid']} (exact confirmation)",
+    }
+
+
+def _window_revs(con, article, mode="whole_history", window=None):
+    """Select one durable window, or whole-history snapshot endpoints."""
+    if mode == "pivot_relative":
+        return comparison_bounds(window)
     if mode != "whole_history":
         return None
 
@@ -180,6 +210,41 @@ def _persist_lexical(article, out, *, good):
     return kept or out
 
 
+def compare_prose(
+    article, before_text, after_text, bounds, *,
+    top_n=20, min_total=3, min_tokens=DEFAULT_MIN_TOKENS,
+    max_size_ratio=DEFAULT_MAX_SIZE_RATIO, mode="pivot_relative", analysed_at=None,
+):
+    """Score one already-loaded before/after pair. Does not fetch revisions."""
+    analysed_at = analysed_at or dt.datetime.now(dt.timezone.utc).isoformat()
+    b_counts = _counts(before_text)
+    a_counts = _counts(after_text)
+    before_tokens = int(sum(b_counts.values()))
+    after_tokens = int(sum(a_counts.values()))
+    adequate, adequacy_reason, size_ratio = _baseline_adequacy(
+        before_tokens, after_tokens, min_tokens, max_size_ratio
+    )
+    over_after, under_after = _log_odds(b_counts, a_counts, min_total=min_total, top_n=top_n)
+    return {
+        "article": article,
+        "mode": mode if adequate else "insufficient_baseline",
+        "requested_mode": mode,
+        "adequate": adequate,
+        "adequacy_reason": adequacy_reason,
+        "size_ratio": size_ratio,
+        "interval_source": bounds["interval_source"],
+        "span": bounds["span"],
+        "pivot": bounds["pivot"],
+        "before": {"date": bounds["before_date"], "rev": bounds["before_rev"], "tokens": before_tokens},
+        "after": {"date": bounds["after_date"], "rev": bounds["after_rev"], "tokens": after_tokens},
+        "js_divergence": _js_divergence(b_counts, a_counts),
+        "overrepresented_after_terms": over_after,
+        "underrepresented_after_terms": under_after,
+        "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict.",
+        "analysed_at": analysed_at,
+    }
+
+
 def lexical_drift(
     article,
     top_n=20,
@@ -226,40 +291,19 @@ def lexical_drift(
 
     before_text = prose_at(win["before_rev"])
     after_text = prose_at(win["after_rev"])
-    b_counts = _counts(before_text)
-    a_counts = _counts(after_text)
-    before_tokens = int(sum(b_counts.values()))
-    after_tokens = int(sum(a_counts.values()))
-    adequate, adequacy_reason, size_ratio = _baseline_adequacy(
-        before_tokens, after_tokens, min_tokens, max_size_ratio
+    out = compare_prose(
+        article, before_text, after_text, win,
+        top_n=top_n, min_total=min_total, min_tokens=min_tokens,
+        max_size_ratio=max_size_ratio, mode=mode, analysed_at=analysed_at,
     )
-    jsd = _js_divergence(b_counts, a_counts)
-    over_after, under_after = _log_odds(b_counts, a_counts, min_total=min_total, top_n=top_n)
-
-    out = {
-        "article": article,
-        "mode": mode if adequate else "insufficient_baseline",
-        "requested_mode": mode,
-        "adequate": adequate,
-        "adequacy_reason": adequacy_reason,
-        "size_ratio": size_ratio,
-        "interval_source": win["interval_source"],
-        "span": win["span"],
-        "pivot": win["pivot"],
-        "before": {"date": win["before_date"], "rev": win["before_rev"], "tokens": before_tokens},
-        "after": {"date": win["after_date"], "rev": win["after_rev"], "tokens": after_tokens},
-        "js_divergence": jsd,
-        "overrepresented_after_terms": over_after,
-        "underrepresented_after_terms": under_after,
-        "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict.",
-        "analysed_at": analysed_at,
-    }
 
     print(f"=== L2.5 lexical drift — {article} ===")
-    print(f"  {win['span']}")
-    if not adequate:
-        print(f"  insufficient baseline: {adequacy_reason}")
-    print(f"  JS divergence: {jsd}")
+    print(f"  {out['span']}")
+    if not out["adequate"]:
+        print(f"  insufficient baseline: {out['adequacy_reason']}")
+    print(f"  JS divergence: {out['js_divergence']}")
+    over_after = out["overrepresented_after_terms"]
+    under_after = out["underrepresented_after_terms"]
     if over_after:
         print("  top terms overrepresented after (relative to before):")
         for r in over_after[:10]:
@@ -270,5 +314,5 @@ def lexical_drift(
             print(f"    {r['term']:<20} lo={r['log_odds']:>7}  {r['before']} -> {r['after']}")
 
     if persist:
-        _persist_lexical(article, out, good=adequate)
+        _persist_lexical(article, out, good=out["adequate"])
     return out

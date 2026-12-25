@@ -731,8 +731,12 @@ def _episode_analysis_section(records, layer, render):
             if start and end
             else timestamp[:10] or end or f"Event {index + 1}"
         )
+        # Window dates name the durable rewrite. Revision ids are only a fallback
+        # when the receipt has no window.
         revisions = (
-            f" · rev {before_revid} → {after_revid}"
+            ""
+            if start and end
+            else f" · rev {before_revid} → {after_revid}"
             if before_revid is not None and after_revid is not None else ""
         )
         unavailable = record.get("analysis_status") == "unavailable"
@@ -756,7 +760,7 @@ def _episode_analysis_section(records, layer, render):
     return (
         f'<fieldset class="episode-switcher" role="radiogroup" '
         f'data-episode-switcher data-episode-layer="{layer}">'
-        '<legend>Confirmed event</legend>'
+        '<legend>Confirmed window</legend>'
         f'<div class="episode-options">{"".join(controls)}</div>'
         '<span class="episode-count" data-episode-status aria-live="polite">'
         f'Event 1 of {len(records)}</span></fieldset>'
@@ -1574,7 +1578,8 @@ def _signal_cards(article, f):
             f'<div class="signal-card {"hot" if hot else "cool"}">'
             f'<div class="signal-label">Wording</div>'
             f'<div class="signal-value">{esc(lab)}</div>'
-            f'<p class="signal-note">Which words grew or shrank is listed under '
+            f'<p class="signal-note">{_lexical_window_note(f.lexical.get(article) or {})}'
+            f'Which words grew or shrank is listed under '
             f'<a href="#lexical">Vocabulary</a>.</p></div>'
         )
 
@@ -2807,6 +2812,15 @@ def _lexical_result(lex, confirmation=None):
         jsd = 0.0
     lab = _lex_label(jsd) or "small vocabulary change"
     span = _lexical_comparison_span(lex, confirmation)
+    window = lex.get("episode_window") or {}
+    compared = (b.get("rev"), a.get("rev"))
+    exact = (window.get("before_revid"), window.get("after_revid"))
+    pair_note = ""
+    if exact[0] and exact[1] and compared[0] and exact != compared:
+        pair_note = (
+            '<p class="muted">The closest edit inside this window is a separate receipt '
+            'on the Rewrite tab. This comparison is the full window.</p>'
+        )
     return (
         '<h2>Which words grew or shrank?</h2>'
         f'<p class="lead">{WHAT["lexical"]}</p>'
@@ -2814,12 +2828,17 @@ def _lexical_result(lex, confirmation=None):
         f'<p class="brief-sum">Comparing <b>{esc(span)}</b>. '
         f'Rough word count: {b.get("tokens", 0):,} → {a.get("tokens", 0):,}. '
         f'Overall: <b>{esc(lab)}</b>.</p>'
+        '<p class="muted">This score is a natural-log Jensen–Shannon divergence, bounded by ln 2. '
+        'The wording bands are operational.</p>'
+        f'{pair_note}'
         '<div class="srcgrid">'
         f'<div><h3 class="col-h">Used more afterward</h3>{_term_chips(over, "up")}</div>'
         f'<div><h3 class="col-h">Used less afterward</h3>{_term_chips(under, "down")}</div>'
         '</div>'
-        '<p class="muted">These are the standout words, not a full dictionary of the article. '
-        'Boring markup words are filtered out. Treat this as a hint, not a conclusion.</p>'
+        '<p class="muted">These lists are add-one-half smoothed log-odds. They are not a '
+        'variance-weighted z-score with an informative prior. These are the standout words, '
+        'not a full dictionary of the article. Boring markup words are filtered out. '
+        'Treat this as a hint, not a conclusion.</p>'
     )
 
 
@@ -3256,10 +3275,41 @@ def signal_badges(article, f, score=None):
     return "".join(badges)
 
 
+def _lexical_focus(lex):
+    """The vocabulary result for the largest durable window, else the saved comparison."""
+    episodes = lex.get("episodes") if isinstance(lex.get("episodes"), list) else None
+    if not episodes:
+        return lex
+
+    def mass(record):
+        window = record.get("episode_window") or {}
+        try:
+            return float(window.get("pwr_mass") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    available = [record for record in episodes if record.get("analysis_status") != "unavailable"]
+    return max(available or episodes, key=mass)
+
+
+def _lexical_window_note(lex):
+    """Name the window the overview wording card follows."""
+    focus = _lexical_focus(lex)
+    window = focus.get("episode_window") or {}
+    start, end = window.get("start"), window.get("end")
+    if not start or not end:
+        return ""
+    episodes = lex.get("episodes") if isinstance(lex.get("episodes"), list) else []
+    if len(episodes) > 1:
+        return f"Largest window: {esc(start)} → {esc(end)}. "
+    return f"{esc(start)} → {esc(end)}. "
+
+
 def lexical_score(article, f):
     lex = f.lexical.get(article) or {}
+    focus = _lexical_focus(lex)
     try:
-        return float(lex.get("js_divergence", 0) or 0)
+        return float(focus.get("js_divergence", 0) or 0)
     except Exception:
         return 0.0
 

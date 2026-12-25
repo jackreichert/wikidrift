@@ -2237,6 +2237,41 @@ class PipelinePivotWindow(unittest.TestCase):
         )
         self.assertTrue(all(window["status"] == "confirmed" for window in windows))
 
+    def test_spread_candidate_is_its_own_window(self):
+        confirmation = {
+            "status": "confirmed",
+            "corpus_horizon": {"snapshot_date": "2024-01-01", "snapshot_revid": 900},
+            "thresholds": config.confirmation_thresholds(),
+            "confirmed_episodes": [{
+                "candidate_start": "2013-07-01", "candidate_end": "2014-07-01",
+                "candidate_before_revid": 90, "candidate_after_revid": 190,
+                "before_revid": 111, "before_timestamp": "2013-08-22T20:37:38Z",
+                "after_revid": 112, "after_timestamp": "2013-09-09T09:54:42Z",
+                "durable_spine_drop": 0.21, "pwr_mass": 13000,
+            }],
+            "evaluated_candidates": [{
+                "candidate_start": "2025-01-01", "candidate_end": "2026-07-01",
+                "candidate_before_revid": 500, "candidate_after_revid": 900,
+                "exact_before_revid": 701, "exact_after_revid": 702,
+                "exact_before_timestamp": "2025-07-15T17:38:17Z",
+                "exact_after_timestamp": "2025-07-15T18:22:34Z",
+                "durable_spine_drop": 0.87, "exact_pair_drop": 0.03,
+                "pwr_mass": 300000, "decision": "rejected",
+                "rejection_reason": "insufficient_revision_evidence",
+            }],
+        }
+
+        windows = pipeline._confirmed_windows(confirmation, ("2024-01-01", 900))
+
+        self.assertEqual(
+            [(window["start"], window["end"]) for window in windows],
+            [("2013-07-01", "2014-07-01"), ("2025-01-01", "2026-07-01")],
+        )
+        later = windows[1]
+        self.assertEqual((later["candidate_before_revid"], later["candidate_after_revid"]), (500, 900))
+        self.assertEqual((later["before_revid"], later["after_revid"]), (701, 702))
+        self.assertEqual(later["naming"], "spread")
+
     @patch("wikidrift.pipeline.config.write_findings")
     @patch("wikidrift.pipeline.l5_factcheck.factcheck")
     @patch("wikidrift.l5_framing_lite.framing_lite")
@@ -2284,7 +2319,7 @@ class PipelinePivotWindow(unittest.TestCase):
         self.assertTrue(all(call.kwargs["persist"] is False for call in mock_framing.call_args_list))
         self.assertEqual(
             [call.kwargs["ts"] for call in mock_factcheck.call_args_list],
-            ["2020-06-02T00:00:00Z", "2022-06-02T00:00:00Z"],
+            ["2021-01-01T00:00:00Z", "2023-01-01T00:00:00Z"],
         )
         self.assertEqual(
             [call.kwargs["context"]["lexical"]["js_divergence"]
@@ -2599,6 +2634,25 @@ class LexicalModeContract(unittest.TestCase):
 
         self.assertEqual((selected["before_rev"], selected["after_rev"]), (111, 112))
         self.assertEqual(selected["interval_source"], "exact_confirmation")
+
+    def test_window_endpoints_outrank_the_exact_pair(self):
+        window = {
+            "status": "confirmed",
+            "start": "2025-01-01",
+            "end": "2026-07-01",
+            "candidate_before_revid": 500,
+            "candidate_after_revid": 900,
+            "before_revid": 701,
+            "before_timestamp": "2025-07-15T17:38:17Z",
+            "after_revid": 702,
+            "after_timestamp": "2025-07-15T18:22:34Z",
+        }
+
+        selected = lexical.comparison_bounds(window)
+
+        self.assertEqual((selected["before_rev"], selected["after_rev"]), (500, 900))
+        self.assertEqual(selected["interval_source"], "window_endpoints")
+        self.assertEqual(selected["span"], "2025-01-01 -> 2026-07-01 (rewrite window)")
 
     def test_small_or_imbalanced_baseline_is_insufficient(self):
         adequate, reason, ratio = lexical._baseline_adequacy(

@@ -266,14 +266,22 @@ independently establish bias, factual error, intent, or misconduct and do not in
 
 ## L2.5: showing which vocabulary changed
 
-L2.5 is an offline vocabulary comparison. When L1 finds a pivot, it compares snapshots immediately
-before and after the episode. Otherwise, it compares the oldest and newest usable snapshots.
+L2.5 is an offline vocabulary comparison. It runs once for each confirmed rewrite window and
+compares the article at the start of that window with the article at the end. It does not split
+the window into snapshot steps, and it does not use a shorter edit inside the window as the
+comparison. When no confirmed window is available, it compares the oldest and newest usable
+snapshots.
 
 After lowercasing, tokenizing, and removing common stop words, it calculates:
 
-- **Jensen-Shannon divergence:** an overall measure of how different the two word distributions are;
+- **Jensen-Shannon divergence:** an overall measure of how different the two word distributions are.
+  The score uses the natural logarithm and is bounded by ln 2, about 0.69, not by 1.
 - **smoothed log-odds:** terms that are unusually common after the change and terms that were more
-  common before it.
+  common before it. The list adds one half to each count. It is not a variance-weighted z-score
+  with an informative prior.
+
+The labels “wording shifted a little,” “wording shifted clearly,” and “wording changed a lot,” and
+the corroboration flag at 0.05, are operational cuts.
 
 This gives the rewrite a readable vocabulary signature. It shows what changed in emphasis or topic,
 but it does not assign an ideology, sentiment, or neutrality score to those words.
@@ -350,7 +358,8 @@ The cross-language lead comparison compares lead sections from English and a sel
 language editions. It asks a language model to identify substantive differences, contradictions, or
 omissions.
 
-English is always the anchor. A cached, model-assisted topic category first adds a small comparison
+English is the sampling anchor. It is not treated as the complete text of the other editions.
+A cached, model-assisted topic category first adds a small comparison
 slate: Arabic and Hebrew for Israeli–Palestinian topics, Polish and German for Polish World War II
 topics, and no preset editions for general topics. The tool then adds up to two more non-English
 editions with the largest current articles by byte length. These additions do not replace the category
@@ -366,7 +375,9 @@ The lead comparison first looks for a fresh L1 confirmation artifact. If one exi
 coarse candidate window endpoints that surround the confirmed rewrite (English prefers the recorded
 candidate snapshot revisions; other editions match the window start and end dates). It does **not** use the
 short exact revision pair where the durable spine collapsed — that burst is the rewrite receipt, and leads
-usually do not change inside it. This mode is labeled **pivot-relative**.
+usually do not change inside it. This mode is labeled **pivot-relative**. Comparing other
+editions at the two ends of an English window is this project's design. It stays a ranked
+research lead.
 
 The confirmation artifact records the corpus horizon and L1 thresholds used to create it. If either
 has changed, the lead comparison ignores the artifact rather than silently reusing stale evidence. It then

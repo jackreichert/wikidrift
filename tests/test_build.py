@@ -167,8 +167,53 @@ class MultiEpisodePanels(unittest.TestCase):
             rendered.index("2002-07-01 → 2005-01-01"),
             rendered.index("2024-01-01 → 2025-01-01"),
         )
+        self.assertNotIn("rev 101 → 102", rendered)
+        self.assertIn("Confirmed window", rendered)
         self.assertIn('value="101-102" data-episode-control aria-controls="episode-view-lexical-1" checked', rendered)
         self.assertEqual(records[0]["episode_id"], "401-402")
+
+    def test_overview_wording_follows_the_largest_window(self):
+        lex = {
+            "js_divergence": 0.01,
+            "episodes": [
+                {
+                    "analysis_status": "available",
+                    "js_divergence": 0.01,
+                    "episode_window": {
+                        "start": "2013-07-01", "end": "2014-07-01", "pwr_mass": 100,
+                    },
+                },
+                {
+                    "analysis_status": "available",
+                    "js_divergence": 0.22,
+                    "episode_window": {
+                        "start": "2025-01-01", "end": "2026-07-01", "pwr_mass": 900,
+                    },
+                },
+            ],
+        }
+        findings = type("Findings", (), {"lexical": {"Example": lex}})()
+
+        self.assertEqual(build.lexical_score("Example", findings), 0.22)
+        self.assertEqual(
+            build._lexical_window_note(lex),
+            "Largest window: 2025-01-01 → 2026-07-01. ",
+        )
+
+    def test_vocabulary_says_the_short_pair_is_not_the_window(self):
+        rendered = build.lexical_section({
+            "span": "2025-01-01 -> 2026-07-01 (rewrite window)",
+            "js_divergence": 0.22,
+            "before": {"rev": 500, "tokens": 100},
+            "after": {"rev": 900, "tokens": 120},
+            "episode_window": {
+                "start": "2025-01-01", "end": "2026-07-01",
+                "before_revid": 701, "after_revid": 702,
+            },
+        })
+
+        self.assertIn("2025-01-01 -&gt; 2026-07-01 (rewrite window)", rendered)
+        self.assertIn("This comparison is the full window.", rendered)
 
     def test_citation_navigator_exposes_unavailable_event(self):
         available = {
@@ -237,6 +282,9 @@ class MultiEpisodePanels(unittest.TestCase):
 
         self.assertNotIn("data-episode-switcher", rendered)
         self.assertIn("Which words grew or shrank?", rendered)
+        self.assertIn("natural-log Jensen–Shannon divergence, bounded by ln 2", rendered)
+        self.assertIn("add-one-half smoothed log-odds", rendered)
+        self.assertIn("not a variance-weighted z-score", rendered)
 
     def test_single_unavailable_event_does_not_add_selector(self):
         rendered = build.sources_section("Testland", {"episodes": [{

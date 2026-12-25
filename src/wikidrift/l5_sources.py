@@ -23,6 +23,7 @@ import duckdb
 
 from . import config, drift
 from .corpus import Corpus
+from .lexical import comparison_bounds
 
 _S = config.session()
 
@@ -134,10 +135,11 @@ def sources_over_time(article, max_snaps=12, persist=True, window=None):
     analysed_at = dt.datetime.now(dt.timezone.utc).isoformat()
     try:
         con = duckdb.connect(str(config.DB), read_only=True)
-        if window and window.get("status") == "confirmed":
+        bounds = comparison_bounds(window)
+        if bounds:
             snaps = [
-                (window["before_timestamp"][:10], window["before_revid"]),
-                (window["after_timestamp"][:10], window["after_revid"]),
+                (bounds["before_date"], bounds["before_rev"]),
+                (bounds["after_date"], bounds["after_rev"]),
             ]
         else:
             snaps = _snaps(con, article)
@@ -158,8 +160,8 @@ def sources_over_time(article, max_snaps=12, persist=True, window=None):
             if persist:
                 _persist_sources(article, out, good=False)
             return None
-        if window and window.get("status") == "confirmed":
-            pivot = window["start"]
+        if bounds:
+            pivot = window.get("start")
         elif max_snaps and len(snaps) > max_snaps:      # even-sample to bound Action-API fetches
             step = len(snaps) / max_snaps
             idx = sorted({int(i * step) for i in range(max_snaps)} | {len(snaps) - 1})
@@ -174,12 +176,9 @@ def sources_over_time(article, max_snaps=12, persist=True, window=None):
 
         # Anchor to the L1 pivot: compare the state just BEFORE the pivot to now — "what the sourcing changed
         # from → to, across the pivot". No pivot ⇒ fall back to whole-history first→now (stated as such).
-        if window and window.get("status") == "confirmed":
+        if bounds:
             pre_row = traj[0]
-            span = (
-                f"rev {pre_row[1]} → rev {last_row[1]}  "
-                f"(exact confirmation, {pre_row[0]} → {last_row[0]})"
-            )
+            span = bounds["span"]
         elif pivot:
             pre_row = max((r for r in traj if r[0] <= pivot), default=traj[0], key=lambda r: r[0])
             span = f"{pre_row[0]} → {last_row[0]}  (across the L1 pivot ~{pivot})"
