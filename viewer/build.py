@@ -2835,8 +2835,8 @@ def _lexical_result(lex, confirmation=None):
         f'<div><h3 class="col-h">Used more afterward</h3>{_term_chips(over, "up")}</div>'
         f'<div><h3 class="col-h">Used less afterward</h3>{_term_chips(under, "down")}</div>'
         '</div>'
-        '<p class="muted">These lists are add-one-half smoothed log-odds. They are not a '
-        'variance-weighted z-score with an informative prior. These are the standout words, '
+        '<p class="muted">These lists rank add-one-half smoothed log-odds by their standard error. '
+        'There is no background corpus in the prior. These are the standout words, '
         'not a full dictionary of the article. Boring markup words are filtered out. '
         'Treat this as a hint, not a conclusion.</p>'
     )

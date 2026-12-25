@@ -277,8 +277,8 @@ After lowercasing, tokenizing, and removing common stop words, it calculates:
 - **Jensen-Shannon divergence:** an overall measure of how different the two word distributions are.
   The score uses the natural logarithm and is bounded by ln 2, about 0.69, not by 1.
 - **smoothed log-odds:** terms that are unusually common after the change and terms that were more
-  common before it. The list adds one half to each count. It is not a variance-weighted z-score
-  with an informative prior.
+  common before it. Each term's log-odds adds one half to the counts. The list ranks that
+  value by its standard error. There is no background corpus in the prior.
 
 The labels “wording shifted a little,” “wording shifted clearly,” and “wording changed a lot,” and
 the corroboration flag at 0.05, are operational cuts.

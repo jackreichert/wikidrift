@@ -70,7 +70,7 @@ def _js_divergence(a_counts, b_counts):
 
 
 def _log_odds(before_counts, after_counts, alpha=0.5, min_total=3, top_n=20):
-    """Smoothed log-odds ranking: positive = overrepresented after; negative = before."""
+    """Z-score of add-one-half log-odds. Positive means the term is more common afterward."""
     b_total = sum(before_counts.values())
     a_total = sum(after_counts.values())
     if b_total <= 0 or a_total <= 0:
@@ -84,20 +84,31 @@ def _log_odds(before_counts, after_counts, alpha=0.5, min_total=3, top_n=20):
             continue
         if a == b:
             continue
-        # log((a+alpha)/(A-a+alpha)) - log((b+alpha)/(B-b+alpha))
+        # One-half smoother on the word and on the other words, then the z-score of that
+        # log-odds. There is no background corpus in the prior.
         a_non = max(0, a_total - a)
         b_non = max(0, b_total - b)
         lo = math.log((a + alpha) / (a_non + alpha)) - math.log((b + alpha) / (b_non + alpha))
+        variance = (
+            1 / (a + alpha) + 1 / (a_non + alpha) + 1 / (b + alpha) + 1 / (b_non + alpha)
+        )
         rows.append({
             "term": tok,
             "before": b,
             "after": a,
             "delta": a - b,
             "log_odds": round(lo, 4),
+            "z_score": round(lo / math.sqrt(variance), 4),
         })
 
-    over_after = sorted([r for r in rows if r["log_odds"] > 0], key=lambda r: (-r["log_odds"], -r["delta"], r["term"]))
-    under_after = sorted([r for r in rows if r["log_odds"] < 0], key=lambda r: (r["log_odds"], r["delta"], r["term"]))
+    over_after = sorted(
+        [r for r in rows if r["z_score"] > 0],
+        key=lambda r: (-r["z_score"], -r["delta"], r["term"]),
+    )
+    under_after = sorted(
+        [r for r in rows if r["z_score"] < 0],
+        key=lambda r: (r["z_score"], r["delta"], r["term"]),
+    )
     return over_after[:top_n], under_after[:top_n]
 
 
@@ -307,11 +318,17 @@ def lexical_drift(
     if over_after:
         print("  top terms overrepresented after (relative to before):")
         for r in over_after[:10]:
-            print(f"    {r['term']:<20} lo={r['log_odds']:>7}  {r['before']} -> {r['after']}")
+            print(
+                f"    {r['term']:<20} z={r['z_score']:>7}  lo={r['log_odds']:>7}  "
+                f"{r['before']} -> {r['after']}"
+            )
     if under_after:
         print("  top terms underrepresented after (relative to before):")
         for r in under_after[:10]:
-            print(f"    {r['term']:<20} lo={r['log_odds']:>7}  {r['before']} -> {r['after']}")
+            print(
+                f"    {r['term']:<20} z={r['z_score']:>7}  lo={r['log_odds']:>7}  "
+                f"{r['before']} -> {r['after']}"
+            )
 
     if persist:
         _persist_lexical(article, out, good=out["adequate"])
