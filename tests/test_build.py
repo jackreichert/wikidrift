@@ -2062,17 +2062,75 @@ class IntervalChartQaRegression(unittest.TestCase):
         self.assertIn('id="layer-l1"', page)
         self.assertIn('id="layer-l2"', page)
         self.assertIn('id="layer-l25"', page)
+        self.assertIn('id="layer-l26"', page)
         self.assertIn('id="layer-l4"', page)
         self.assertIn('id="layer-l5"', page)
+        self.assertLess(page.index('id="layer-l25"'), page.index('id="layer-l26"'))
+        self.assertLess(page.index('id="layer-l26"'), page.index('id="layer-l4"'))
         self.assertIn(">L1</span>", page)
         self.assertIn(">L2</span>", page)
         self.assertIn(">L2.5</span>", page)
+        self.assertIn(">L2.6</span>", page)
         self.assertIn(">L4</span>", page)
         self.assertIn(">L5</span>", page)
+        self.assertIn("Which ideas changed?", page)
+        self.assertIn("extracted ideas, not a count", page)
+        self.assertIn("grouping can merge two claims or miss a change", page)
+        self.assertIn("The sentence is the evidence.", page)
+        self.assertIn("The score is not importance.", page)
+        self.assertIn("The layer does not decide what the change means.", page)
+        self.assertIn("This check was not run.", page)
+        self.assertIn("not a finding that the meaning stayed the same", page)
+        self.assertNotIn("The meaning stayed the same", page)
+        self.assertNotIn('id="tab-ideas"', page)
         self.assertIn('id="tab-overview"', page)
         self.assertIn('id="tab-diff"', page)
         self.assertIn("Not run", page)
         self.assertIn("not a separate question", page)
+
+    def test_ideas_episode_is_a_tab_and_not_a_headline(self):
+        value = "UNMISTAKABLE-IDEA-VALUE"
+        findings = build.Findings(
+            lexical={"Water": {
+                "article": "Water",
+                "js_divergence": 0.2,
+                "span": "2010-01-01 -> 2012-01-01",
+                "before": {"date": "2010-01-01", "tokens": 100, "rev": 1},
+                "after": {"date": "2012-01-01", "tokens": 120, "rev": 2},
+                "overrepresented_after_terms": [{"term": "alpha", "before": 1, "after": 4}],
+                "underrepresented_after_terms": [{"term": "beta", "before": 4, "after": 1}],
+            }},
+            ideas={"Water": {"episodes": [{
+                "analysis_status": "available",
+                "episode_id": "11-12",
+                "episode_window": {"start": "2010-01-01", "end": "2012-01-01"},
+                "rows": [{
+                    "kind": "changed",
+                    "thing": "province",
+                    "relation": "name",
+                    "before_value": "old name",
+                    "after_value": value,
+                    "before_sentence": "The old sentence.",
+                    "after_sentence": f"The new sentence says {value}.",
+                    "confidence": 0.1,
+                }],
+            }]}},
+        )
+
+        page = build.article_page("Water", findings)
+        summary = build.headline("Water", findings)
+        card = build.index_page(["Water"], findings, {"Water": "Other"})
+        ideas = page.split('id="panel-ideas"', 1)[1].split('id="panel-', 1)[0]
+        vocabulary = page.split('id="panel-lexical"', 1)[1].split('id="panel-', 1)[0]
+
+        self.assertIn('id="tab-ideas"', page)
+        self.assertIn(value, ideas)
+        self.assertIn("score 0.10", ideas)
+        self.assertIn("The old sentence.", ideas)
+        self.assertNotIn(value, summary)
+        self.assertNotIn(value, card)
+        self.assertIn("not a full dictionary", vocabulary)
+        self.assertNotIn("meaning change", vocabulary.lower())
 
     def test_withheld_stance_is_not_described_as_not_run(self):
         page = build.article_page("Water", build.Findings(trust_report={

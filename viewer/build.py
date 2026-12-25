@@ -137,6 +137,8 @@ WHAT = {
                'were cited more or less. We only show the mix — we do <b>not</b> rate sources as good or bad.',
     "lexical": 'Words that became more common or less common between the compared versions. Handy for '
                'noticing a shift in topic or tone — not a score of bias.',
+    "ideas": 'Ideas extracted from the two ends of a window. Grouping can miss or merge a claim. '
+             'The score is not importance, and the layer does not decide what the change means.',
     "framing": 'How the opening of the article presents the topic in different languages. '
                'Disagreement is a reason to read carefully, not a final answer.',
     "facts": 'Simple factual questions checked in several languages. Editions may agree, differ, '
@@ -314,6 +316,7 @@ class Findings:
     pivots: dict = field(default_factory=dict)
     sources: dict = field(default_factory=dict)
     lexical: dict = field(default_factory=dict)
+    ideas: dict = field(default_factory=dict)
     profiles: dict = field(default_factory=dict)
     framings: dict = field(default_factory=dict)
     confirmations: dict = field(default_factory=dict)
@@ -328,8 +331,8 @@ class Findings:
             article for article, confirmation in self.confirmations.items()
             if confirmation.get("status") in {"confirmed", "not_confirmed"}
         }
-        names = (set(self.pivots) | set(self.diffs) | set(self.lexical) | set(self.sources)
-                 | set(self.profiles) | analyzed)
+        names = (set(self.pivots) | set(self.diffs) | set(self.lexical) | set(self.ideas)
+                 | set(self.sources) | set(self.profiles) | analyzed)
         return sorted(a for a in names if a not in EXCLUDE_ARTICLES)
 
 
@@ -443,6 +446,8 @@ def gather():
     stances = _load_article_findings(finding_dirs, "stance", trust_report)
     sources = _load_article_findings(finding_dirs, "sources")
     lexical = _load_article_findings(finding_dirs, "lexical", trust_report)
+    # Ideas are an optional reading. A missing file is "not run", not a withheld finding.
+    ideas = _load_article_findings(finding_dirs, "ideas")
     profiles = _load_article_findings(finding_dirs, "profile")
     framings = _load_article_findings(finding_dirs, "framing")
     confirmations = _load_confirmations(finding_dirs, trust_report)
@@ -507,6 +512,7 @@ def gather():
                 pivots[d["article"]] = d
     return Findings(receipts=receipts, stances=stances, factchecks=factchecks, diver=diver, mscore=mscore,
                     diffs=diffs, blames=blames, pivots=pivots, sources=sources, lexical=lexical,
+                    ideas=ideas,
                     profiles=profiles, framings=framings, confirmations=confirmations,
                     rewrite_status=rewrite_status, trust_report=trust_report, l4=l4map)
 
@@ -668,6 +674,7 @@ def _fact_results(fcs):
 
 _EPISODE_TITLES = {
     "lexical": "Which words grew or shrank?",
+    "ideas": "Which ideas changed?",
     "sources": "How the footnotes changed",
     "framing": "How did language editions frame this event?",
     "facts": "Do the languages agree on basic facts?",
@@ -1705,7 +1712,7 @@ def _discovery_summary(lead):
 
 
 def overview_section(article, f, layers):
-    """First tab: the five analysis layers, then the evidence tabs."""
+    """First tab: the analysis layers, then the evidence tabs."""
     cards = _signal_cards(article, f)
     stance = _stance_summary(f.stances.get(article))
     stance_withheld = None if stance else _withheld_reason(f, article, "stance")
@@ -1763,6 +1770,7 @@ def overview_section(article, f, layers):
                 'wording stayed the same.</p>'
             ),
         )
+        + _ideas_layer(article, f)
         + _analysis_layer(
             "l4", "L4", "Discovery",
             "Which other articles are worth testing on their own history?",
@@ -1794,7 +1802,7 @@ def overview_section(article, f, layers):
     )
     parts = [
         '<h2>Overview</h2>',
-        '<p class="lead">Five layers, five questions. A layer that did not run is missing coverage, '
+        '<p class="lead">Each layer asks one question. A layer that did not run is missing coverage, '
         'not a finding. The tabs under this briefing hold the evidence.</p>',
         f'<a class="wiki-link" href="{esc(wiki_en_url(article))}" target="_blank" rel="noopener">'
         f'Open the live English Wikipedia article ↗</a>',
@@ -2788,6 +2796,113 @@ def _lexical_comparison_span(lex, confirmation):
     )
 
 
+_IDEAS_NOTE = (
+    "These are extracted ideas, not a count; grouping can merge two claims or miss a change. "
+    "The sentence is the evidence. The score is not importance. "
+    "The layer does not decide what the change means."
+)
+
+
+def _ideas_records(record):
+    if not isinstance(record, dict):
+        return []
+    episodes = record.get("episodes")
+    if isinstance(episodes, list):
+        return [episode for episode in episodes if isinstance(episode, dict)]
+    if record.get("analysis_status") or isinstance(record.get("rows"), list):
+        return [record]
+    return []
+
+
+def _ideas_available(record):
+    """An episode is available only after a comparison returned rows, including an empty list."""
+    return any(
+        episode.get("analysis_status") == "available" and isinstance(episode.get("rows"), list)
+        for episode in _ideas_records(record)
+    )
+
+
+def _ideas_layer(article, f):
+    record = f.ideas.get(article)
+    available = _ideas_available(record)
+    if available:
+        body = (
+            f'<p class="layer-note">{esc(_IDEAS_NOTE)}</p>'
+            '<p class="layer-note">The grouped changes, with both sentences when a value changed, '
+            f'are on the <a href="#ideas">Ideas</a> tab. A low score stays on the page.</p>'
+        )
+    else:
+        body = (
+            f'<p class="layer-note">{esc(_IDEAS_NOTE)}</p>'
+            '<p class="layer-note">This check was not run. Missing coverage is not a finding that '
+            'the meaning stayed the same.</p>'
+        )
+    return _analysis_layer(
+        "l26", "L2.6", "Ideas",
+        "Which ideas changed?",
+        "Ran" if available else "Not run",
+        body,
+    )
+
+
+def _idea_score(row):
+    try:
+        return f"{float(row.get('confidence')):.2f}"
+    except (TypeError, ValueError):
+        return ""
+
+
+def _idea_row(row):
+    kind = {"changed": "Changed", "added": "Added", "removed": "Removed"}.get(row.get("kind"), "Changed")
+    score = _idea_score(row)
+    score_html = f' <span class="muted">score {esc(score)}</span>' if score else ""
+    parts = [
+        f'<li class="idea-row"><p><b>{esc(kind)}</b> {esc(row.get("thing") or "")}'
+        f' / {esc(row.get("relation") or "")}{score_html}</p>'
+    ]
+    before_value = row.get("before_value")
+    after_value = row.get("after_value")
+    if before_value is not None or after_value is not None:
+        value = ""
+        if before_value is not None:
+            value += f'<del>{esc(before_value)}</del> '
+        if after_value is not None:
+            value += f'<ins>{esc(after_value)}</ins>'
+        parts.append(f"<p>{value}</p>")
+    if row.get("before_sentence"):
+        parts.append(f'<p>{esc(row["before_sentence"])}</p>')
+    if row.get("after_sentence"):
+        parts.append(f'<p>{esc(row["after_sentence"])}</p>')
+    parts.append("</li>")
+    return "".join(parts)
+
+
+def _ideas_result(record):
+    rows = record.get("rows") or []
+    if rows:
+        listed = f'<ol class="idea-rows">{"".join(_idea_row(row) for row in rows)}</ol>'
+    else:
+        listed = (
+            '<p class="muted">No idea was added, removed, or changed. '
+            'That is an empty comparison, not a finding that the meaning stayed the same.</p>'
+        )
+    return (
+        '<h2>Which ideas changed?</h2>'
+        f'<p class="lead">{WHAT["ideas"]}</p>'
+        f'{_analysis_dating(record)}'
+        f'{listed}'
+    )
+
+
+def ideas_section(record):
+    if not _ideas_available(record):
+        return ""
+    return (
+        f'<p class="muted">{esc(_IDEAS_NOTE)}</p>'
+        + _episode_analysis_section(_ideas_records(record), "ideas", _ideas_result)
+    )
+
+
 def lexical_section(lex, confirmation=None):
     if not lex:
         return ""
@@ -3149,6 +3264,7 @@ def _layer_flags(article, f):
         ("Rewrite" if rewrite_state != "none" else "Rewrite (no candidate found)",
          rewrite_state != "unavailable" or bool(_retained_analysis(article, f)), "not available"),
         ("Vocabulary", has_lex, "not available"),
+        ("Ideas", _ideas_available(f.ideas.get(article)), "not available"),
         ("Citations", has_src, "not available"),
         ("Framing", has_framing, "not available"),
         ("Facts", has_facts, "not available"),
@@ -3189,6 +3305,9 @@ def article_page(article, f, categories=None):
         panels.append(("Rewrite", missing_diff_section(rewrite_state, rewrite_reason), "diff"))
     if lex:
         panels.append(("Vocabulary", lexical_section(lex, confirmation), "lexical"))
+    idea_record = f.ideas.get(article)
+    if _ideas_available(idea_record):
+        panels.append(("Ideas", ideas_section(idea_record), "ideas"))
     if src:
         panels.append(("Citations", sources_section(article, src), "sources"))
     framing_html = framing_tab(article, f)
