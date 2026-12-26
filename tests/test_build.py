@@ -283,8 +283,8 @@ class MultiEpisodePanels(unittest.TestCase):
         self.assertNotIn("data-episode-switcher", rendered)
         self.assertIn("Which words grew or shrank?", rendered)
         self.assertIn("natural-log Jensen–Shannon divergence, bounded by ln 2", rendered)
-        self.assertIn("add-one-half smoothed log-odds", rendered)
-        self.assertIn("not a variance-weighted z-score", rendered)
+        self.assertIn("add-one-half smoothed log-odds by their standard error", rendered)
+        self.assertIn("no background corpus in the prior", rendered)
 
     def test_single_unavailable_event_does_not_add_selector(self):
         rendered = build.sources_section("Testland", {"episodes": [{

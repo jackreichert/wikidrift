@@ -21,144 +21,164 @@
   "js_divergence": 0.0629,
   "overrepresented_after_terms": [
     {
-      "term": "mohr",
-      "before": 0,
-      "after": 3,
-      "delta": 3,
-      "log_odds": 1.9136
-    },
-    {
-      "term": "taanith",
-      "before": 0,
-      "after": 3,
-      "delta": 3,
-      "log_odds": 1.9136
-    },
-    {
       "term": "peter",
       "before": 1,
       "after": 5,
       "delta": 4,
-      "log_odds": 1.2676
+      "log_odds": 1.2676,
+      "z_score": 1.3751
     },
     {
       "term": "schäfer",
       "before": 1,
       "after": 5,
       "delta": 4,
-      "log_odds": 1.2676
+      "log_odds": 1.2676,
+      "z_score": 1.3751
+    },
+    {
+      "term": "mohr",
+      "before": 0,
+      "after": 3,
+      "delta": 3,
+      "log_odds": 1.9136,
+      "z_score": 1.2654
+    },
+    {
+      "term": "taanith",
+      "before": 0,
+      "after": 3,
+      "delta": 3,
+      "log_odds": 1.9136,
+      "z_score": 1.2654
     },
     {
       "term": "reconsidered",
       "before": 1,
       "after": 4,
       "delta": 3,
-      "log_odds": 1.0663
-    },
-    {
-      "term": "world",
-      "before": 1,
-      "after": 3,
-      "delta": 2,
-      "log_odds": 0.8144
+      "log_odds": 1.0663,
+      "z_score": 1.1302
     },
     {
       "term": "judean",
       "before": 2,
       "after": 5,
       "delta": 3,
-      "log_odds": 0.7561
+      "log_odds": 0.7561,
+      "z_score": 0.9903
+    },
+    {
+      "term": "judea",
+      "before": 8,
+      "after": 13,
+      "delta": 5,
+      "log_odds": 0.4314,
+      "z_score": 0.9821
     },
     {
       "term": "see",
       "before": 3,
       "after": 6,
       "delta": 3,
-      "log_odds": 0.5867
+      "log_odds": 0.5867,
+      "z_score": 0.8837
+    },
+    {
+      "term": "world",
+      "before": 1,
+      "after": 3,
+      "delta": 2,
+      "log_odds": 0.8144,
+      "z_score": 0.834
+    },
+    {
+      "term": "kokhba",
+      "before": 30,
+      "after": 38,
+      "delta": 8,
+      "log_odds": 0.2031,
+      "z_score": 0.8292
     },
     {
       "term": "historians",
       "before": 2,
       "after": 4,
       "delta": 2,
-      "log_odds": 0.5549
+      "log_odds": 0.5549,
+      "z_score": 0.7028
     },
     {
       "term": "however",
       "before": 2,
       "after": 4,
       "delta": 2,
-      "log_odds": 0.5549
+      "log_odds": 0.5549,
+      "z_score": 0.7028
     },
     {
       "term": "killed",
       "before": 2,
       "after": 4,
       "delta": 2,
-      "log_odds": 0.5549
+      "log_odds": 0.5549,
+      "z_score": 0.7028
     },
     {
       "term": "legion",
       "before": 2,
       "after": 4,
       "delta": 2,
-      "log_odds": 0.5549
+      "log_odds": 0.5549,
+      "z_score": 0.7028
+    },
+    {
+      "term": "simon",
+      "before": 3,
+      "after": 5,
+      "delta": 2,
+      "log_odds": 0.4191,
+      "z_score": 0.6121
+    },
+    {
+      "term": "thumb",
+      "before": 4,
+      "after": 6,
+      "delta": 2,
+      "log_odds": 0.3348,
+      "z_score": 0.5451
+    },
+    {
+      "term": "talmud",
+      "before": 5,
+      "after": 7,
+      "delta": 2,
+      "log_odds": 0.2772,
+      "z_score": 0.4928
     },
     {
       "term": "although",
       "before": 1,
       "after": 2,
       "delta": 1,
-      "log_odds": 0.4774
+      "log_odds": 0.4774,
+      "z_score": 0.4619
     },
     {
       "term": "annihilation",
       "before": 1,
       "after": 2,
       "delta": 1,
-      "log_odds": 0.4774
+      "log_odds": 0.4774,
+      "z_score": 0.4619
     },
     {
       "term": "arab",
       "before": 1,
       "after": 2,
       "delta": 1,
-      "log_odds": 0.4774
-    },
-    {
-      "term": "archaeological",
-      "before": 1,
-      "after": 2,
-      "delta": 1,
-      "log_odds": 0.4774
-    },
-    {
-      "term": "area",
-      "before": 1,
-      "after": 2,
-      "delta": 1,
-      "log_odds": 0.4774
-    },
-    {
-      "term": "avi",
-      "before": 1,
-      "after": 2,
-      "delta": 1,
-      "log_odds": 0.4774
-    },
-    {
-      "term": "babylonian",
-      "before": 1,
-      "after": 2,
-      "delta": 1,
-      "log_odds": 0.4774
-    },
-    {
-      "term": "ban",
-      "before": 1,
-      "after": 2,
-      "delta": 1,
-      "log_odds": 0.4774
+      "log_odds": 0.4774,
+      "z_score": 0.4619
     }
   ],
   "underrepresented_after_terms": [
@@ -167,140 +187,160 @@
       "before": 10,
       "after": 1,
       "delta": -9,
-      "log_odds": -1.9854
+      "log_odds": -1.9854,
+      "z_score": -2.2728
     },
     {
       "term": "katz",
       "before": 3,
       "after": 0,
       "delta": -3,
-      "log_odds": -1.9818
+      "log_odds": -1.9818,
+      "z_score": -1.3105
     },
     {
       "term": "judaea",
       "before": 4,
       "after": 1,
       "delta": -3,
-      "log_odds": -1.1345
+      "log_odds": -1.1345,
+      "z_score": -1.2025
     },
     {
       "term": "numbers",
       "before": 4,
       "after": 1,
       "delta": -3,
-      "log_odds": -1.1345
+      "log_odds": -1.1345,
+      "z_score": -1.2025
     },
     {
       "term": "center",
       "before": 5,
       "after": 2,
       "delta": -3,
-      "log_odds": -0.8244
+      "log_odds": -0.8244,
+      "z_score": -1.0796
     },
     {
       "term": "century",
       "before": 5,
       "after": 2,
       "delta": -3,
-      "log_odds": -0.8244
+      "log_odds": -0.8244,
+      "z_score": -1.0796
     },
     {
       "term": "kochba",
       "before": 5,
       "after": 2,
       "delta": -3,
-      "log_odds": -0.8244
+      "log_odds": -0.8244,
+      "z_score": -1.0796
     },
     {
       "term": "land",
       "before": 4,
       "after": 2,
       "delta": -2,
-      "log_odds": -0.6231
+      "log_odds": -0.6231,
+      "z_score": -0.7891
     },
     {
       "term": "sanhedrin",
       "before": 4,
       "after": 2,
       "delta": -2,
-      "log_odds": -0.6231
+      "log_odds": -0.6231,
+      "z_score": -0.7891
+    },
+    {
+      "term": "israel",
+      "before": 11,
+      "after": 8,
+      "delta": -3,
+      "log_odds": -0.3383,
+      "z_score": -0.7457
+    },
+    {
+      "term": "jewish",
+      "before": 43,
+      "after": 38,
+      "delta": -5,
+      "log_odds": -0.16,
+      "z_score": -0.7144
+    },
+    {
+      "term": "hebrew",
+      "before": 5,
+      "after": 3,
+      "delta": -2,
+      "log_odds": -0.4873,
+      "z_score": -0.7118
+    },
+    {
+      "term": "known",
+      "before": 5,
+      "after": 3,
+      "delta": -2,
+      "log_odds": -0.4873,
+      "z_score": -0.7118
+    },
+    {
+      "term": "empire",
+      "before": 6,
+      "after": 4,
+      "delta": -2,
+      "log_odds": -0.4031,
+      "z_score": -0.6562
+    },
+    {
+      "term": "history",
+      "before": 8,
+      "after": 6,
+      "delta": -2,
+      "log_odds": -0.3036,
+      "z_score": -0.5815
     },
     {
       "term": "beginning",
       "before": 2,
       "after": 1,
       "delta": -1,
-      "log_odds": -0.5455
+      "log_odds": -0.5455,
+      "z_score": -0.5279
     },
     {
       "term": "coins",
       "before": 2,
       "after": 1,
       "delta": -1,
-      "log_odds": -0.5455
+      "log_odds": -0.5455,
+      "z_score": -0.5279
     },
     {
       "term": "compiled",
       "before": 2,
       "after": 1,
       "delta": -1,
-      "log_odds": -0.5455
+      "log_odds": -0.5455,
+      "z_score": -0.5279
     },
     {
       "term": "completed",
       "before": 2,
       "after": 1,
       "delta": -1,
-      "log_odds": -0.5455
+      "log_odds": -0.5455,
+      "z_score": -0.5279
     },
     {
       "term": "conflicts",
       "before": 2,
       "after": 1,
       "delta": -1,
-      "log_odds": -0.5455
-    },
-    {
-      "term": "destruction",
-      "before": 2,
-      "after": 1,
-      "delta": -1,
-      "log_odds": -0.5455
-    },
-    {
-      "term": "diaspora",
-      "before": 2,
-      "after": 1,
-      "delta": -1,
-      "log_odds": -0.5455
-    },
-    {
-      "term": "east",
-      "before": 2,
-      "after": 1,
-      "delta": -1,
-      "log_odds": -0.5455
-    },
-    {
-      "term": "emperors",
-      "before": 2,
-      "after": 1,
-      "delta": -1,
-      "log_odds": -0.5455
-    },
-    {
-      "term": "especially",
-      "before": 2,
-      "after": 1,
-      "delta": -1,
-      "log_odds": -0.5455
-    },
-    {
-      "term": "five",
-      "before": 2,
-      "after": 1,
-      "delta": -1,
-      "log_odds": -0.5455
+      "log_odds": -0.5455,
+      "z_score": -0.5279
     }
   ],
   "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict.",
@@ -332,144 +372,164 @@
       "js_divergence": 0.0629,
       "overrepresented_after_terms": [
         {
-          "term": "mohr",
-          "before": 0,
-          "after": 3,
-          "delta": 3,
-          "log_odds": 1.9136
-        },
-        {
-          "term": "taanith",
-          "before": 0,
-          "after": 3,
-          "delta": 3,
-          "log_odds": 1.9136
-        },
-        {
           "term": "peter",
           "before": 1,
           "after": 5,
           "delta": 4,
-          "log_odds": 1.2676
+          "log_odds": 1.2676,
+          "z_score": 1.3751
         },
         {
           "term": "schäfer",
           "before": 1,
           "after": 5,
           "delta": 4,
-          "log_odds": 1.2676
+          "log_odds": 1.2676,
+          "z_score": 1.3751
+        },
+        {
+          "term": "mohr",
+          "before": 0,
+          "after": 3,
+          "delta": 3,
+          "log_odds": 1.9136,
+          "z_score": 1.2654
+        },
+        {
+          "term": "taanith",
+          "before": 0,
+          "after": 3,
+          "delta": 3,
+          "log_odds": 1.9136,
+          "z_score": 1.2654
         },
         {
           "term": "reconsidered",
           "before": 1,
           "after": 4,
           "delta": 3,
-          "log_odds": 1.0663
-        },
-        {
-          "term": "world",
-          "before": 1,
-          "after": 3,
-          "delta": 2,
-          "log_odds": 0.8144
+          "log_odds": 1.0663,
+          "z_score": 1.1302
         },
         {
           "term": "judean",
           "before": 2,
           "after": 5,
           "delta": 3,
-          "log_odds": 0.7561
+          "log_odds": 0.7561,
+          "z_score": 0.9903
+        },
+        {
+          "term": "judea",
+          "before": 8,
+          "after": 13,
+          "delta": 5,
+          "log_odds": 0.4314,
+          "z_score": 0.9821
         },
         {
           "term": "see",
           "before": 3,
           "after": 6,
           "delta": 3,
-          "log_odds": 0.5867
+          "log_odds": 0.5867,
+          "z_score": 0.8837
+        },
+        {
+          "term": "world",
+          "before": 1,
+          "after": 3,
+          "delta": 2,
+          "log_odds": 0.8144,
+          "z_score": 0.834
+        },
+        {
+          "term": "kokhba",
+          "before": 30,
+          "after": 38,
+          "delta": 8,
+          "log_odds": 0.2031,
+          "z_score": 0.8292
         },
         {
           "term": "historians",
           "before": 2,
           "after": 4,
           "delta": 2,
-          "log_odds": 0.5549
+          "log_odds": 0.5549,
+          "z_score": 0.7028
         },
         {
           "term": "however",
           "before": 2,
           "after": 4,
           "delta": 2,
-          "log_odds": 0.5549
+          "log_odds": 0.5549,
+          "z_score": 0.7028
         },
         {
           "term": "killed",
           "before": 2,
           "after": 4,
           "delta": 2,
-          "log_odds": 0.5549
+          "log_odds": 0.5549,
+          "z_score": 0.7028
         },
         {
           "term": "legion",
           "before": 2,
           "after": 4,
           "delta": 2,
-          "log_odds": 0.5549
+          "log_odds": 0.5549,
+          "z_score": 0.7028
+        },
+        {
+          "term": "simon",
+          "before": 3,
+          "after": 5,
+          "delta": 2,
+          "log_odds": 0.4191,
+          "z_score": 0.6121
+        },
+        {
+          "term": "thumb",
+          "before": 4,
+          "after": 6,
+          "delta": 2,
+          "log_odds": 0.3348,
+          "z_score": 0.5451
+        },
+        {
+          "term": "talmud",
+          "before": 5,
+          "after": 7,
+          "delta": 2,
+          "log_odds": 0.2772,
+          "z_score": 0.4928
         },
         {
           "term": "although",
           "before": 1,
           "after": 2,
           "delta": 1,
-          "log_odds": 0.4774
+          "log_odds": 0.4774,
+          "z_score": 0.4619
         },
         {
           "term": "annihilation",
           "before": 1,
           "after": 2,
           "delta": 1,
-          "log_odds": 0.4774
+          "log_odds": 0.4774,
+          "z_score": 0.4619
         },
         {
           "term": "arab",
           "before": 1,
           "after": 2,
           "delta": 1,
-          "log_odds": 0.4774
-        },
-        {
-          "term": "archaeological",
-          "before": 1,
-          "after": 2,
-          "delta": 1,
-          "log_odds": 0.4774
-        },
-        {
-          "term": "area",
-          "before": 1,
-          "after": 2,
-          "delta": 1,
-          "log_odds": 0.4774
-        },
-        {
-          "term": "avi",
-          "before": 1,
-          "after": 2,
-          "delta": 1,
-          "log_odds": 0.4774
-        },
-        {
-          "term": "babylonian",
-          "before": 1,
-          "after": 2,
-          "delta": 1,
-          "log_odds": 0.4774
-        },
-        {
-          "term": "ban",
-          "before": 1,
-          "after": 2,
-          "delta": 1,
-          "log_odds": 0.4774
+          "log_odds": 0.4774,
+          "z_score": 0.4619
         }
       ],
       "underrepresented_after_terms": [
@@ -478,140 +538,160 @@
           "before": 10,
           "after": 1,
           "delta": -9,
-          "log_odds": -1.9854
+          "log_odds": -1.9854,
+          "z_score": -2.2728
         },
         {
           "term": "katz",
           "before": 3,
           "after": 0,
           "delta": -3,
-          "log_odds": -1.9818
+          "log_odds": -1.9818,
+          "z_score": -1.3105
         },
         {
           "term": "judaea",
           "before": 4,
           "after": 1,
           "delta": -3,
-          "log_odds": -1.1345
+          "log_odds": -1.1345,
+          "z_score": -1.2025
         },
         {
           "term": "numbers",
           "before": 4,
           "after": 1,
           "delta": -3,
-          "log_odds": -1.1345
+          "log_odds": -1.1345,
+          "z_score": -1.2025
         },
         {
           "term": "center",
           "before": 5,
           "after": 2,
           "delta": -3,
-          "log_odds": -0.8244
+          "log_odds": -0.8244,
+          "z_score": -1.0796
         },
         {
           "term": "century",
           "before": 5,
           "after": 2,
           "delta": -3,
-          "log_odds": -0.8244
+          "log_odds": -0.8244,
+          "z_score": -1.0796
         },
         {
           "term": "kochba",
           "before": 5,
           "after": 2,
           "delta": -3,
-          "log_odds": -0.8244
+          "log_odds": -0.8244,
+          "z_score": -1.0796
         },
         {
           "term": "land",
           "before": 4,
           "after": 2,
           "delta": -2,
-          "log_odds": -0.6231
+          "log_odds": -0.6231,
+          "z_score": -0.7891
         },
         {
           "term": "sanhedrin",
           "before": 4,
           "after": 2,
           "delta": -2,
-          "log_odds": -0.6231
+          "log_odds": -0.6231,
+          "z_score": -0.7891
+        },
+        {
+          "term": "israel",
+          "before": 11,
+          "after": 8,
+          "delta": -3,
+          "log_odds": -0.3383,
+          "z_score": -0.7457
+        },
+        {
+          "term": "jewish",
+          "before": 43,
+          "after": 38,
+          "delta": -5,
+          "log_odds": -0.16,
+          "z_score": -0.7144
+        },
+        {
+          "term": "hebrew",
+          "before": 5,
+          "after": 3,
+          "delta": -2,
+          "log_odds": -0.4873,
+          "z_score": -0.7118
+        },
+        {
+          "term": "known",
+          "before": 5,
+          "after": 3,
+          "delta": -2,
+          "log_odds": -0.4873,
+          "z_score": -0.7118
+        },
+        {
+          "term": "empire",
+          "before": 6,
+          "after": 4,
+          "delta": -2,
+          "log_odds": -0.4031,
+          "z_score": -0.6562
+        },
+        {
+          "term": "history",
+          "before": 8,
+          "after": 6,
+          "delta": -2,
+          "log_odds": -0.3036,
+          "z_score": -0.5815
         },
         {
           "term": "beginning",
           "before": 2,
           "after": 1,
           "delta": -1,
-          "log_odds": -0.5455
+          "log_odds": -0.5455,
+          "z_score": -0.5279
         },
         {
           "term": "coins",
           "before": 2,
           "after": 1,
           "delta": -1,
-          "log_odds": -0.5455
+          "log_odds": -0.5455,
+          "z_score": -0.5279
         },
         {
           "term": "compiled",
           "before": 2,
           "after": 1,
           "delta": -1,
-          "log_odds": -0.5455
+          "log_odds": -0.5455,
+          "z_score": -0.5279
         },
         {
           "term": "completed",
           "before": 2,
           "after": 1,
           "delta": -1,
-          "log_odds": -0.5455
+          "log_odds": -0.5455,
+          "z_score": -0.5279
         },
         {
           "term": "conflicts",
           "before": 2,
           "after": 1,
           "delta": -1,
-          "log_odds": -0.5455
-        },
-        {
-          "term": "destruction",
-          "before": 2,
-          "after": 1,
-          "delta": -1,
-          "log_odds": -0.5455
-        },
-        {
-          "term": "diaspora",
-          "before": 2,
-          "after": 1,
-          "delta": -1,
-          "log_odds": -0.5455
-        },
-        {
-          "term": "east",
-          "before": 2,
-          "after": 1,
-          "delta": -1,
-          "log_odds": -0.5455
-        },
-        {
-          "term": "emperors",
-          "before": 2,
-          "after": 1,
-          "delta": -1,
-          "log_odds": -0.5455
-        },
-        {
-          "term": "especially",
-          "before": 2,
-          "after": 1,
-          "delta": -1,
-          "log_odds": -0.5455
-        },
-        {
-          "term": "five",
-          "before": 2,
-          "after": 1,
-          "delta": -1,
-          "log_odds": -0.5455
+          "log_odds": -0.5455,
+          "z_score": -0.5279
         }
       ],
       "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict.",
@@ -657,286 +737,326 @@
       "js_divergence": 0.2162,
       "overrepresented_after_terms": [
         {
+          "term": "historian",
+          "before": 3,
+          "after": 20,
+          "delta": 17,
+          "log_odds": 1.5786,
+          "z_score": 2.7281
+        },
+        {
+          "term": "judaea",
+          "before": 16,
+          "after": 42,
+          "delta": 26,
+          "log_odds": 0.758,
+          "z_score": 2.6082
+        },
+        {
+          "term": "rabbinic",
+          "before": 11,
+          "after": 33,
+          "delta": 22,
+          "log_odds": 0.8806,
+          "z_score": 2.5731
+        },
+        {
+          "term": "while",
+          "before": 5,
+          "after": 20,
+          "delta": 15,
+          "log_odds": 1.1262,
+          "z_score": 2.3437
+        },
+        {
+          "term": "argued",
+          "before": 1,
+          "after": 12,
+          "delta": 11,
+          "log_odds": 1.9304,
+          "z_score": 2.2335
+        },
+        {
+          "term": "remains",
+          "before": 3,
+          "after": 15,
+          "delta": 12,
+          "log_odds": 1.2983,
+          "z_score": 2.1928
+        },
+        {
+          "term": "destruction",
+          "before": 10,
+          "after": 27,
+          "delta": 17,
+          "log_odds": 0.7735,
+          "z_score": 2.1297
+        },
+        {
+          "term": "through",
+          "before": 1,
+          "after": 11,
+          "delta": 10,
+          "log_odds": 1.8469,
+          "z_score": 2.127
+        },
+        {
+          "term": "tradition",
+          "before": 1,
+          "after": 11,
+          "delta": 10,
+          "log_odds": 1.8469,
+          "z_score": 2.127
+        },
+        {
           "term": "official",
           "before": 0,
           "after": 10,
           "delta": 10,
-          "log_odds": 2.8545
+          "log_odds": 2.8545,
+          "z_score": 1.9719
+        },
+        {
+          "term": "state",
+          "before": 3,
+          "after": 13,
+          "delta": 10,
+          "log_odds": 1.1598,
+          "z_score": 1.9328
+        },
+        {
+          "term": "soldiers",
+          "before": 2,
+          "after": 11,
+          "delta": 9,
+          "log_odds": 1.3359,
+          "z_score": 1.9137
+        },
+        {
+          "term": "modern",
+          "before": 2,
+          "after": 10,
+          "delta": 8,
+          "log_odds": 1.2448,
+          "z_score": 1.7682
+        },
+        {
+          "term": "though",
+          "before": 6,
+          "after": 17,
+          "delta": 11,
+          "log_odds": 0.8004,
+          "z_score": 1.7412
+        },
+        {
+          "term": "betar",
+          "before": 9,
+          "after": 22,
+          "delta": 13,
+          "log_odds": 0.6724,
+          "z_score": 1.736
+        },
+        {
+          "term": "both",
+          "before": 4,
+          "after": 13,
+          "delta": 9,
+          "log_odds": 0.9084,
+          "z_score": 1.6679
+        },
+        {
+          "term": "likely",
+          "before": 4,
+          "after": 13,
+          "delta": 9,
+          "log_odds": 0.9084,
+          "z_score": 1.6679
         },
         {
           "term": "displacement",
           "before": 0,
           "after": 6,
           "delta": 6,
-          "log_odds": 2.3744
+          "log_odds": 2.3744,
+          "z_score": 1.6178
         },
         {
           "term": "probably",
           "before": 0,
           "after": 6,
           "delta": 6,
-          "log_odds": 2.3744
+          "log_odds": 2.3744,
+          "z_score": 1.6178
         },
         {
           "term": "served",
           "before": 0,
           "after": 6,
           "delta": 6,
-          "log_odds": 2.3744
-        },
-        {
-          "term": "attested",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "conditions",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "documented",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "drawn",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "interpreted",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "passage",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "practices",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "reflect",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "reflected",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "renaming",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "samaritans",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "shimon",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "suggest",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "weights",
-          "before": 0,
-          "after": 5,
-          "delta": 5,
-          "log_odds": 2.2072
-        },
-        {
-          "term": "approximately",
-          "before": 0,
-          "after": 4,
-          "delta": 4,
-          "log_odds": 2.0064
-        },
-        {
-          "term": "artifacts",
-          "before": 0,
-          "after": 4,
-          "delta": 4,
-          "log_odds": 2.0064
+          "log_odds": 2.3744,
+          "z_score": 1.6178
         }
       ],
       "underrepresented_after_terms": [
+        {
+          "term": "bar",
+          "before": 118,
+          "after": 73,
+          "delta": -45,
+          "log_odds": -0.6791,
+          "z_score": -4.5411
+        },
+        {
+          "term": "kokhba",
+          "before": 109,
+          "after": 66,
+          "delta": -43,
+          "log_odds": -0.6996,
+          "z_score": -4.4707
+        },
+        {
+          "term": "discovered",
+          "before": 21,
+          "after": 4,
+          "delta": -17,
+          "log_odds": -1.7584,
+          "z_score": -3.3901
+        },
+        {
+          "term": "jews",
+          "before": 62,
+          "after": 42,
+          "delta": -20,
+          "log_odds": -0.5818,
+          "z_score": -2.9146
+        },
+        {
+          "term": "history",
+          "before": 19,
+          "after": 6,
+          "delta": -13,
+          "log_odds": -1.2924,
+          "z_score": -2.8514
+        },
+        {
+          "term": "war",
+          "before": 35,
+          "after": 19,
+          "delta": -16,
+          "log_odds": -0.7938,
+          "z_score": -2.8108
+        },
+        {
+          "term": "schäfer",
+          "before": 13,
+          "after": 2,
+          "delta": -11,
+          "log_odds": -1.8798,
+          "z_score": -2.7292
+        },
+        {
+          "term": "part",
+          "before": 16,
+          "after": 5,
+          "delta": -11,
+          "log_odds": -1.2921,
+          "z_score": -2.6225
+        },
+        {
+          "term": "roman",
+          "before": 114,
+          "after": 97,
+          "delta": -17,
+          "log_odds": -0.358,
+          "z_score": -2.5766
+        },
+        {
+          "term": "press",
+          "before": 11,
+          "after": 1,
+          "delta": -10,
+          "log_odds": -2.23,
+          "z_score": -2.5683
+        },
         {
           "term": "university",
           "before": 15,
           "after": 0,
           "delta": -15,
-          "log_odds": -3.628
+          "log_odds": -3.628,
+          "z_score": -2.5248
         },
         {
           "term": "vol",
           "before": 14,
           "after": 0,
           "delta": -14,
-          "log_odds": -3.5611
+          "log_odds": -3.5611,
+          "z_score": -2.4756
+        },
+        {
+          "term": "peter",
+          "before": 11,
+          "after": 2,
+          "delta": -9,
+          "log_odds": -1.7191,
+          "z_score": -2.4627
+        },
+        {
+          "term": "discovery",
+          "before": 10,
+          "after": 1,
+          "delta": -9,
+          "log_odds": -2.1389,
+          "z_score": -2.4499
+        },
+        {
+          "term": "tel",
+          "before": 16,
+          "after": 6,
+          "delta": -10,
+          "log_odds": -1.1249,
+          "z_score": -2.4273
+        },
+        {
+          "term": "shalem",
+          "before": 9,
+          "after": 1,
+          "delta": -8,
+          "log_odds": -2.0386,
+          "z_score": -2.3199
+        },
+        {
+          "term": "claim",
+          "before": 10,
+          "after": 2,
+          "delta": -8,
+          "log_odds": -1.6279,
+          "z_score": -2.3125
         },
         {
           "term": "judean",
           "before": 11,
           "after": 0,
           "delta": -11,
-          "log_odds": -3.3288
+          "log_odds": -3.3288,
+          "z_score": -2.3041
         },
         {
-          "term": "mohr",
-          "before": 10,
-          "after": 0,
+          "term": "jerusalem",
+          "before": 58,
+          "after": 45,
+          "delta": -13,
+          "log_odds": -0.4463,
+          "z_score": -2.2489
+        },
+        {
+          "term": "second",
+          "before": 21,
+          "after": 11,
           "delta": -10,
-          "log_odds": -3.2376
-        },
-        {
-          "term": "reconsidered",
-          "before": 9,
-          "after": 0,
-          "delta": -9,
-          "log_odds": -3.1374
-        },
-        {
-          "term": "cambridge",
-          "before": 8,
-          "after": 0,
-          "delta": -8,
-          "log_odds": -3.026
-        },
-        {
-          "term": "rabbinical",
-          "before": 7,
-          "after": 0,
-          "delta": -7,
-          "log_odds": -2.9007
-        },
-        {
-          "term": "studies",
-          "before": 7,
-          "after": 0,
-          "delta": -7,
-          "log_odds": -2.9007
-        },
-        {
-          "term": "volume",
-          "before": 7,
-          "after": 0,
-          "delta": -7,
-          "log_odds": -2.9007
-        },
-        {
-          "term": "archaeology",
-          "before": 6,
-          "after": 0,
-          "delta": -6,
-          "log_odds": -2.7574
-        },
-        {
-          "term": "edited",
-          "before": 6,
-          "after": 0,
-          "delta": -6,
-          "log_odds": -2.7574
-        },
-        {
-          "term": "eds",
-          "before": 6,
-          "after": 0,
-          "delta": -6,
-          "log_odds": -2.7574
-        },
-        {
-          "term": "journal",
-          "before": 6,
-          "after": 0,
-          "delta": -6,
-          "log_odds": -2.7574
-        },
-        {
-          "term": "julian",
-          "before": 6,
-          "after": 0,
-          "delta": -6,
-          "log_odds": -2.7574
-        },
-        {
-          "term": "cohorts",
-          "before": 5,
-          "after": 0,
-          "delta": -5,
-          "log_odds": -2.5902
-        },
-        {
-          "term": "electrum",
-          "before": 5,
-          "after": 0,
-          "delta": -5,
-          "log_odds": -2.5902
-        },
-        {
-          "term": "europe",
-          "before": 5,
-          "after": 0,
-          "delta": -5,
-          "log_odds": -2.5902
-        },
-        {
-          "term": "hardcover",
-          "before": 5,
-          "after": 0,
-          "delta": -5,
-          "log_odds": -2.5902
-        },
-        {
-          "term": "siebeck",
-          "before": 5,
-          "after": 0,
-          "delta": -5,
-          "log_odds": -2.5902
-        },
-        {
-          "term": "archeological",
-          "before": 4,
-          "after": 0,
-          "delta": -4,
-          "log_odds": -2.3893
+          "log_odds": -0.8192,
+          "z_score": -2.2396
         }
       ],
       "note": "Lexical drift is a lead-strengthening signal (term distribution/context change), not a verdict.",

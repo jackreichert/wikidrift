@@ -977,6 +977,19 @@ class LexicalMath(unittest.TestCase):
         self.assertTrue(any(r["term"] == "new" for r in gained))
         self.assertTrue(any(r["term"] == "old" for r in lost))
 
+    def test_z_score_ranks_a_counted_shift_above_a_rare_jump(self):
+        before = {"other": 2000, "common": 80, "rare": 0}
+        after = {"other": 2000, "common": 160, "rare": 4}
+        gained, _lost = lexical._log_odds(before, after, min_total=1, top_n=5)
+        rare = next(row for row in gained if row["term"] == "rare")
+        common = next(row for row in gained if row["term"] == "common")
+        self.assertGreater(rare["log_odds"], common["log_odds"])
+        self.assertGreater(common["z_score"], rare["z_score"])
+        self.assertLess(
+            [row["term"] for row in gained].index("common"),
+            [row["term"] for row in gained].index("rare"),
+        )
+
 
 class ReadGap(unittest.TestCase):
     # the pivot-relative read: PEELED AWAY / converged / no net change, with a ±0.25 dead-band.
