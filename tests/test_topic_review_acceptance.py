@@ -1035,7 +1035,7 @@ EVIDENCE = {
     "a withheld confirmation and framing": lambda: dict(
         confirmations={T: withheld()}, framings={T: framing()}),
 }
-FAMILIES = ["Rewrite", "Vocabulary", "Citations", "Framing", "Facts", "Versions"]
+FAMILIES = ["Rewrite", "Vocabulary", "Ideas", "Citations", "Framing", "Facts", "Versions"]
 
 
 class OverviewMatchesTabs(unittest.TestCase):

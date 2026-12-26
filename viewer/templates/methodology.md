@@ -286,6 +286,17 @@ the corroboration flag at 0.05, are operational cuts.
 This gives the rewrite a readable vocabulary signature. It shows what changed in emphasis or topic,
 but it does not assign an ideology, sentiment, or neutrality score to those words.
 
+## L2.6: showing which ideas changed
+
+L2.6 compares ideas taken from the two ends of a confirmed window. An idea is a thing, a relation,
+a value, and the source sentence. The comparison matches the thing and the relation. The same idea
+in a different place is not a change. A different value keeps both sentences. A claim written under
+two names stays a removal and an addition.
+
+The score says how sure the grouping is. It is not how important the claim is. A low score stays on
+the page. The layer does not decide what the change means. Extraction is optional and is not part of
+the default pipeline. A missing reading is not a finding that the meaning stayed the same.
+
 ## M-score: measuring edit conflict
 
 The optional M-score examines reverts rather than prose. Matching revision hashes reveal when one
