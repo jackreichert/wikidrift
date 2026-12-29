@@ -1665,6 +1665,27 @@ class SiteRouting(unittest.TestCase):
             page,
         )
 
+    def test_summary_separates_withheld_and_negative_results(self):
+        records = {"Water": {"status": "unavailable", "confirmed_episodes": [{"status": "confirmed"}]},
+                   "Capitalism": {"status": "not_confirmed"}}
+        html = build._summary_counts(list(records), build.Findings(confirmations=records))
+        self.assertIn("Water</a></th><td>No current result", html)
+        self.assertIn("Capitalism</a></th><td>None confirmed", html)
+
+    def test_featured_histories_require_publishable_interval_evidence(self):
+        record = {"status": "confirmed", "interval_profile": [
+            {"start": "2018", "end": "2019", "pwr_loss": 22.4},
+            {"start": "2019", "end": "2020", "eligible": False, "pwr_loss": 99},
+        ]}
+        findings = build.Findings(confirmations={"Chess": record})
+        html = build._selected_histories(["Chess"], findings)
+        self.assertIn('href="article/Chess.html"', html)
+        self.assertIn("height:22.40%", html)
+        self.assertNotIn("height:99", html)
+        self.assertIn('class="gap"', html)
+        record["status"] = "unavailable"
+        self.assertEqual(build._selected_histories(["Chess"], findings), "")
+
     def test_homepage_is_about(self):
         about = build.simple_page("About", "<h1>About WikiDrift</h1>", "about", path="index.html")
         self.assertIn('href="findings.html"', about)
@@ -1969,7 +1990,7 @@ class IntervalChartQaRegression(unittest.TestCase):
         page = build.confirmation_section(confirmation)
 
         self.assertIn("2 confirmed rewrite episodes", summary)
-        self.assertIn("had an 87.7% durable-spine drop, spread across the window", summary)
+        self.assertIn("fell by 87.7 percentage points. The loss was spread across the period.", summary)
         self.assertIn("Confirmed rewrite, spread across the window: 2025-01-01 → 2026-07-01", chart)
         self.assertNotIn("Rejected candidate window", chart)
         self.assertIn("No editor is credited", page)
@@ -2005,7 +2026,7 @@ class IntervalChartQaRegression(unittest.TestCase):
         page = build.confirmation_section(confirmation)
 
         self.assertIn("2 confirmed rewrite episodes", summary)
-        self.assertIn("had a 75.1% durable-spine drop, and the sharpest edit is too short to name", summary)
+        self.assertIn("fell by 75.1 percentage points. The sharpest change took less than five minutes", summary)
         self.assertNotIn("spread across the window", summary)
         self.assertIn("too short to name: 2024-01-01 → 2026-01-01", chart)
         self.assertNotIn("Rejected candidate window", chart)

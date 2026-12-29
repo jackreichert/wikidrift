@@ -1,11 +1,10 @@
-# Reading tips
+# Glossary
 
-<p class="summary">You should not need a special dictionary for this site. If a page still feels
-dense, these short reminders may help.</p>
+<p class="summary">A guide to the measurements and labels in each article history.</p>
 
-## “Finding” or “lead”
+## Finding or lead
 
-Something worth opening and checking. **Not** a conviction, and **not** proof of bad faith.
+A pattern in the public record that gives you a reason to compare specific versions.
 
 ## “Rewrite” (sometimes called a pivot in research notes)
 
@@ -78,13 +77,12 @@ We show the mix only. We do **not** mark sources as trustworthy or untrustworthy
 
 ## “Vocabulary shift”
 
-Which words became more or less common. Helpful for noticing a topic change; easy to over-read.
-Ignore it if the rewrite text already makes the story clear.
+A change in how often words appear between two versions. Check the surrounding sentences before drawing conclusions about meaning.
 
 ## “Concentrated authorship”
 
 A large share of today’s text comes from a small number of accounts. Common on specialist pages.
-Context only — not evidence of a conspiracy.
+The share alone cannot establish coordination.
 
 ## “Exact-event attribution”
 
@@ -101,13 +99,11 @@ fight does not prove anyone is wrong.
 
 ## “Found via discovery”
 
-This page showed up because large deletions on another related article pointed investigators here.
-It was then checked on **its own** history. The trail never condemns a page by itself.
+Editors who worked on another article also edited this one. WikiDrift checks the history of each article independently.
 
 ## “Control” topics
 
-Quiet subjects (for example basic science) included so we can see what ordinary long-term editing
-looks like — and avoid treating every big rewrite as a scandal.
+Subjects such as Photosynthesis that help test how the detector responds to routine editing.
 
 ## If you only do three things
 

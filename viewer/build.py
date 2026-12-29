@@ -1361,11 +1361,15 @@ def headline(article, f):
         count = len(confirmed_episodes)
         drop = 100 * (strongest.get("durable_spine_drop") or 0)
         shown = f"{drop:.1f}"
-        article_word = "an" if int(shown.split(".", 1)[0]) in {8, 11, 18} or shown.startswith("8") else "a"
-        spread = _unnamed_suffix(strongest)
+        detail = {
+            "spread": " The loss was spread across the period.",
+            "too_short": " The sharpest change took less than five minutes, so no single edit is named.",
+        }.get(_episode_kind(strongest), "")
+        when = "During the largest rewrite" if count > 1 else "During that period"
         bits.append(
-            f"{count} confirmed rewrite episode{'s' if count != 1 else ''}; "
-            f"the largest by persistence-weighted mass had {article_word} {shown}% durable-spine drop{spread}"
+            f"{count} confirmed rewrite episode{'s' if count != 1 else ''}. "
+            f"{when}, the share of long-standing wording that survived fell by {shown} percentage points."
+            f"{detail}"
         )
     elif top:
         pct = top.get("peak_pct")
@@ -1411,32 +1415,32 @@ def headline(article, f):
     n_differ = fact_counts.get("differ", 0)
     if n_contra:
         if n_contra == 1:
-            bits.append(f"1 factual question out of {n_tot} contradicts across languages")
+            bits.append(f"editions give conflicting answers to 1 of {n_tot} factual questions")
         else:
-            bits.append(f"{n_contra} factual questions out of {n_tot} contradict across languages")
+            bits.append(f"editions give conflicting answers to {n_contra} of {n_tot} factual questions")
     if n_differ:
         if n_differ == 1:
-            bits.append(f"1 question out of {n_tot} has a compatible detail difference")
+            bits.append(f"editions differ in detail on 1 of {n_tot} questions without contradicting each other")
         else:
-            bits.append(f"{n_differ} questions out of {n_tot} have compatible detail differences")
+            bits.append(f"editions differ in detail on {n_differ} of {n_tot} questions without contradicting each other")
 
     fr = f.framings.get(article) or {}
     divs = _framing_divergences(fr)
     if divs:
         if any(d.get("verdict") == "contradict" for d in divs):
-            bits.append("language openings contradict each other on something important")
+            bits.append("the opening paragraphs in different languages make conflicting claims")
         else:
-            bits.append("language openings emphasize different things")
+            bits.append("the opening paragraphs in different languages emphasize different details")
 
     if not bits:
         src = f.sources.get(article)
         if src and (src.get("added") or src.get("dropped")):
-            return "The mix of footnotes changed; no single large rewrite stood out."
-        return "Only mild change shows up in the checks that were run."
+            return "The mix of cited sources changed."
+        return "Open the overview to see which checks have results for this article."
 
     if len(bits) == 1:
         s = bits[0]
-        return s if s[0].isupper() else s[0].upper() + s[1:] + "."
+        return s if s[0].isupper() else s[0].upper() + s[1:].rstrip(".") + "."
     head, second = bits[:2]
     if not head[0].isupper():
         head = head[0].upper() + head[1:]
@@ -1518,7 +1522,7 @@ def _signal_cards(article, f):
             f'<div class="signal-label">Confirmed rewrite episodes</div>'
             f'<div class="signal-value">{len(confirmed_episodes)} confirmed</div>'
             f'<p class="signal-note">Largest by persistence-weighted mass: {drop:.1f}% '
-            f'durable-spine drop{spread}. See <a href="#diff">Rewrite</a> for the receipts.</p></div>'
+            f'durable-spine drop{spread}. See <a href="#diff">Rewrite</a> for the revision evidence.</p></div>'
         )
     elif top:
         pct = top.get("peak_pct")
@@ -3481,7 +3485,7 @@ def index_page(articles, f, categories=None):
     intro = f'<div class="page-intro">{FINDINGS_BODY}</div>'
     controls = (
         '<div class="controls"><input id="q" class="search" type="search" '
-        'placeholder="Search by title…" aria-label="Search findings">'
+        'placeholder="Search articles or terms…" aria-label="Search findings">'
         f'<div class="filters" role="group" aria-label="Filter by topic">{chips}</div>'
         '<label class="sortlab">Sort <select id="sort" class="sortsel" aria-label="Sort findings">'
         '<option value="pwr">Largest rewrite first</option>'
@@ -3516,6 +3520,76 @@ def _unlink_unpublished_article_links(body, articles):
     return re.sub(pattern, retain_or_unlink, body)
 
 
+def _summary_counts(articles, f):
+    examples = ("Climate change", "Water", "Unmoved mover", "Elizabeth Warren", "Xi Jinping",
+                "Democratic Socialists of America", "Socialism", "Capitalism",
+                "Democratic Party (United States)", "Republican Party (United States)")
+    rows = []
+    for article in examples:
+        if article not in articles:
+            continue
+        record = f.confirmations.get(article) or {}
+        episodes = _display_episodes(record) if record.get("status") != "unavailable" else []
+        if episodes:
+            result = str(len(episodes))
+        elif record.get("status") == "not_confirmed":
+            result = "None confirmed"
+        else:
+            result = "No current result"
+        rows.append(
+            f'<tr><th scope="row"><a href="article/{slugify(article)}.html">{esc(article)}</a></th>'
+            f'<td>{result}</td></tr>'
+        )
+    if not rows:
+        return ""
+    return (
+        '<table><thead><tr><th scope="col">Selected articles</th>'
+        '<th scope="col">Confirmed rewrites</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table>'
+    )
+
+
+def _selected_histories(articles, f):
+    """Use the same interval data as Rewrite. Never plot a missing value as zero."""
+    cards = []
+    for title, subject in (
+        ("Climate change", "Environment"),
+        ("Bar Kokhba Revolt", "History"),
+        ("Chess", "Games"),
+    ):
+        record = f.confirmations.get(title) or {}
+        if title not in articles or record.get("status") not in {"confirmed", "not_confirmed"}:
+            continue
+        rows = record.get("interval_profile") or []
+        if not rows:
+            continue
+        bars = []
+        for row in rows:
+            label = f"{row['start']} to {row['end']}"
+            value = row.get("pwr_loss")
+            if value is None or row.get("eligible") is False:
+                bars.append(f'<i class="gap" title="{esc(label)}: excluded"></i>')
+            else:
+                bars.append(f'<i style="height:{float(value):.2f}%" title="{esc(label)}: {value}%"></i>')
+        cards.append(
+            f'<a class="history" href="article/{slugify(title)}.html">'
+            f'<span class="subject">{subject}</span><h3>{title}</h3>'
+            f'<div class="mini" aria-hidden="true">{"".join(bars)}</div>'
+            f'<div class="years"><span>{rows[0]["start"][:4]}</span>'
+            f'<span>{rows[-1]["end"][:4]}</span></div></a>'
+        )
+    if not cards:
+        return ""
+    return (
+        '<section class="selected"><div class="section-head"><h2>Selected article histories</h2>'
+        f'<a href="findings.html">View all {len(articles)} articles</a></div>'
+        f'<div class="histories">{"".join(cards)}</div>'
+        '<p class="key">Each bar shows the share of wording lost between two snapshots, '
+        'giving more weight to words that lasted longer. '
+        '<a href="glossary.html#persistence-weighted-loss">How to read the measure</a></p></section>'
+    )
+
+
 def simple_page(title, body, active, path=None):
     path = path or (f"{active}.html" if active != "about" else "index.html")
     page_title = {
@@ -3524,13 +3598,13 @@ def simple_page(title, body, active, path=None):
         "glossary": "Glossary — WikiDrift",
     }.get(active, f"{title} — WikiDrift")
     desc = {
-        "about": "What WikiDrift is: a plain look at how Wikipedia articles change over time.",
+        "about": "Explore Wikipedia rewrites, compare language editions and trace changes back to public revisions.",
         "methodology": "How WikiDrift measures rewrites and language differences — in plain language.",
         "glossary": "Glossary of terms for WikiDrift pages.",
     }.get(active, f"{title} — WikiDrift.")
     return render_page(
         title=page_title,
-        body=f'<div class="prose">{body}</div>',
+        body=body if active == "about" else f'<div class="prose">{body}</div>',
         path=path,
         description=desc,
         active=active,
@@ -3634,11 +3708,14 @@ def main(argv=None):
     (SITE / "CNAME").write_text(CUSTOM_DOMAIN + "\n", encoding="utf-8")
     (SITE / ".nojekyll").write_text("", encoding="utf-8")
     # Homepage is About; findings live at findings.html. about.html kept as an alias for old links.
-    about_home = simple_page("About", ABOUT_BODY, "about", path="index.html")
+    (SITE / "globe.jpg").write_bytes((VIEWER / "globe.jpg").read_bytes())
+    about = ABOUT_BODY.replace("<!-- histories -->", _selected_histories(articles, f))
+    about_home = simple_page("About", about, "about", path="index.html")
     (SITE / "index.html").write_text(about_home, encoding="utf-8")
-    (SITE / "about.html").write_text(simple_page("About", ABOUT_BODY, "about", path="about.html"), encoding="utf-8")
+    (SITE / "about.html").write_text(simple_page("About", about, "about", path="about.html"), encoding="utf-8")
     (SITE / "findings.html").write_text(index_page(articles, f, categories), encoding="utf-8")
     summary_body = _unlink_unpublished_article_links(SUMMARY_BODY, articles)
+    summary_body = summary_body.replace("<!-- counts -->", _summary_counts(articles, f))
     (SITE / "summary.html").write_text(
         simple_page("Summary of findings", summary_body, None, path="summary.html"), encoding="utf-8")
     (SITE / "methodology.html").write_text(
