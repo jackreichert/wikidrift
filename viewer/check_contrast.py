@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OKLCH → sRGB → WCAG 2.1 contrast checker for the viewer's design tokens.
+"""WCAG 2.1 contrast checker for the viewer's design tokens.
 
 Converts each OKLCH token (Ottosson OKLab matrix) to linear sRGB, gamma-encodes
 to 8-bit sRGB exactly as a browser renders it, then re-linearizes and applies the
@@ -12,22 +12,9 @@ Exit code 1 if any AA gate fails.
 from __future__ import annotations
 
 import math
+import re
 import sys
-
-# --- Tokens as authored in site/style.css :root ---------------------------------
-# name -> (L%, C, H)
-TOKENS = {
-    "paper": (99, 0, 0), "surface": (99.6, 0, 0), "chrome": (96.5, 0, 0),
-    "ink": (21, 0, 0), "muted": (43, 0, 0), "faint": (52, 0, 0),
-    "line": (88, 0, 0), "line-strong": (80, 0, 0), "control": (63, 0, 0),
-    "accent": (30, 0, 0), "accent-ink": (26, 0, 0), "accent-wash": (94, 0, 0), "on-dark": (74, 0, 0),
-    "crit-bg": (93, 0.055, 25), "crit-fg": (43, 0.16, 25),
-    "symp-bg": (93, 0.045, 255), "symp-fg": (43, 0.13, 255),
-    "neut-bg": (94.5, 0.006, 260), "neut-fg": (42, 0.02, 260),
-    "abs-bg": (97, 0.003, 260), "abs-fg": (53, 0.012, 260),
-    "ok-bg": (93, 0.06, 150), "ok-fg": (42, 0.12, 150),
-    "warn-bg": (94, 0.07, 80), "warn-fg": (46, 0.11, 70),
-}
+from pathlib import Path
 
 
 def oklch_to_srgb8(Lpct: float, C: float, H_deg: float) -> tuple[int, int, int]:
@@ -62,18 +49,41 @@ def rel_luminance(rgb8: tuple[int, int, int]) -> float:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+def palette(css: str) -> dict[str, tuple[int, int, int]]:
+    """Parse the viewer's literal :root colors, honoring later overrides."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    declarations = {}
+    for block in re.findall(r":root\s*\{([^}]*)\}", css):
+        declarations.update(re.findall(r"--([\w-]+)\s*:\s*([^;]+)", block))
+    colors = {}
+    for name, raw in declarations.items():
+        value = raw.strip()
+        if re.fullmatch(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?", value):
+            digits = value[1:]
+            if len(digits) == 3:
+                digits = "".join(c * 2 for c in digits)
+            colors[name] = tuple(bytes.fromhex(digits))
+        elif value.startswith("oklch("):
+            lightness, chroma, hue = value[6:-1].split()
+            colors[name] = oklch_to_srgb8(float(lightness.removesuffix("%")), float(chroma), float(hue))
+    return colors
+
+
+TOKENS = palette(Path(__file__).with_name("style.css").read_text(encoding="utf-8"))
+
+
 def contrast(fg: str, bg: str) -> float:
-    l1 = rel_luminance(oklch_to_srgb8(*TOKENS[fg]))
-    l2 = rel_luminance(oklch_to_srgb8(*TOKENS[bg]))
+    l1 = rel_luminance(TOKENS[fg])
+    l2 = rel_luminance(TOKENS[bg])
     hi, lo = max(l1, l2), min(l1, l2)
     return (hi + 0.05) / (lo + 0.05)
 
 
 # --- Pairs the CSS actually renders. kind: 'text'(4.5), 'large'(3.0), 'ui'(3.0) --
 PAIRS = [
-    # black masthead / footer (light on ink)
-    ("paper", "ink", "text", "wordmark on black masthead"),
-    ("on-dark", "ink", "text", "nav links / footer text on black"),
+    # Footer and primary action
+    ("paper", "accent", "text", "primary action"),
+    ("on-dark", "ink", "text", "footer text"),
     # body + chrome text
     ("ink", "paper", "text", "body text"),
     ("ink", "surface", "text", "text on cards/tables"),
@@ -82,8 +92,8 @@ PAIRS = [
     ("muted", "chrome", "text", "thead"),
     ("faint", "paper", "text", "kicker/count/.pv span (small)"),
     ("faint", "surface", "text", "faint on cards"),
-    ("accent-ink", "paper", "text", "links"),
-    ("accent-ink", "surface", "text", "links on cards / summary toggle"),
+    ("accent", "paper", "text", "links"),
+    ("accent", "surface", "text", "links on cards / summary toggle"),
     # score cells + badges (small bold text, ~12-13px -> normal threshold)
     ("crit-fg", "crit-bg", "text", "critical cell/badge"),
     ("symp-fg", "symp-bg", "text", "sympathetic cell"),
@@ -97,10 +107,10 @@ PAIRS = [
     ("ink", "neut-bg", "text", "chip on neut-bg"),
     ("ink", "abs-bg", "text", "chip on abs-bg"),
     ("ink", "ok-bg", "text", "ins (added prose) on ok-bg"),
-    ("ink", "accent-wash", "text", "active pivot text"),
+    ("dim", "paper", "text", "secondary metadata"),
     # UI / non-text (3:1 per WCAG 1.4.11)
-    ("accent", "paper", "ui", "focus outline / active underline"),
-    ("control", "surface", "ui", "search input / pivot button border"),
+    ("accent", "paper", "ui", "active underline"),
+    ("control", "surface", "ui", "form control border"),
     ("control", "paper", "ui", "control border on paper"),
     # NOTE: --line / --line-strong hairlines (table rules, list separators, card
     # edges) are purely decorative dividers -> exempt from 1.4.11, not gated here.

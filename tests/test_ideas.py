@@ -1,8 +1,7 @@
 """Idea comparison. No model client."""
 
-import inspect
 import unittest
-from pathlib import Path
+from unittest.mock import patch
 
 from wikidrift.config.thresholds import confirmation_thresholds
 from wikidrift.ideas import compare_ideas, normalize
@@ -129,11 +128,9 @@ class IdeaComparison(unittest.TestCase):
         self.assertEqual(compare_ideas(before, after), [])
 
     def test_comparison_does_not_call_a_model(self):
-        import wikidrift.ideas as ideas
-
-        source = inspect.getsource(ideas)
-        self.assertNotRegex(source, r"(?m)^\s*(import|from)\s+\S*(llm|openai|anthropic)")
+        before = idea("province", "name", "Judaea", "It was Judaea.")
+        after = idea("province", "name", "Syria", "It was Syria.")
+        with patch("wikidrift.llm.make_client") as make_client:
+            self.assertTrue(compare_ideas([before], [after]))
+        make_client.assert_not_called()
         self.assertNotIn("ideas", confirmation_thresholds())
-        feature = Path("tests/features/l2_lexical.feature").read_text(encoding="utf-8")
-        self.assertIn("Vocabulary change is not meaning change", feature)
-        self.assertEqual(compare_ideas([], []), [])

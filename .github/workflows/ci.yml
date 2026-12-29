@@ -68,5 +68,9 @@ jobs:
         run: uv sync
       - name: Build the static site (from committed findings — no corpus/keys)
         run: uv run python viewer/build.py
+      - name: Check regenerated article pages
+        run: uv run python tests/test_article_page_checklist.py --failures
       - name: WCAG 2.1 AA contrast check
         run: uv run python viewer/check_contrast.py
+      - name: Exercise event selection and diagram accessibility in Chrome
+        run: uv run --with playwright python tests/viewer_browser.py

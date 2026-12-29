@@ -22,35 +22,33 @@ class GoldenVerdicts(unittest.TestCase):
     def tearDownClass(cls):
         cls.con.close()
 
-    def _label(self, article):
+    def _verdict(self, article):
         if article not in self.present:
             self.skipTest(f"{article} not in corpus")
-        return drift.candidate_verdict(self.con, article)[1]
+        return drift.verdict_dict(self.con, article)
 
     def test_zionism_is_the_canonical_pivot(self):
-        label = self._label("Zionism")
-        self.assertIn("PIVOT", label)
-        self.assertIn("824,017", label)          # PWR-mass of the post-Oct-7 retrofit
+        result = self._verdict("Zionism")
+        self.assertEqual(result["verdict"], "PIVOT?")
+        # The corpus changes. Exact mass is checked on the fixed SynthPivot fixture.
+        self.assertGreater(result["top_mass"], 0)
+        self.assertEqual(result["episodes"][0]["pwr_mass"], result["top_mass"])
 
     def test_photosynthesis_control_preserves_sub_legacy_floor_anomaly(self):
-        label = self._label("Photosynthesis")
-        self.assertIn("PIVOT?", label)
-        self.assertIn("unconfirmed", label)
+        self.assertEqual(self._verdict("Photosynthesis")["verdict"], "PIVOT?")
 
     def test_nakba_is_healthy_born_framed(self):
         # grown by addition, no removal-retrofit -> L1 correctly reads HEALTHY (L5 catches its framing)
-        self.assertIn("HEALTHY", self._label("Nakba"))
+        self.assertEqual(self._verdict("Nakba")["verdict"], "HEALTHY")
 
     def test_naliboki_local_ingest_is_healthy(self):
         # also guards the local wikiwho_rs ingestion path end-to-end
-        self.assertIn("HEALTHY", self._label("Naliboki massacre"))
+        self.assertEqual(self._verdict("Naliboki massacre")["verdict"], "HEALTHY")
 
     def test_water_pivot_is_old_and_not_demoted_by_age(self):
         # Water sits near the episode thresholds and can flip between tiny-PIVOT? and HEALTHY as the
         # cached corpus is refreshed. Guardrail: never classify it as sustained CREEP solely by age.
-        label = self._label("Water")
-        self.assertFalse(label.startswith("CREEP"), label)
-        self.assertTrue(label.startswith("PIVOT") or label.startswith("HEALTHY"), label)
+        self.assertIn(self._verdict("Water")["verdict"], {"PIVOT?", "HEALTHY"})
 
 
 if __name__ == "__main__":

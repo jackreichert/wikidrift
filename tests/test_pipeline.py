@@ -51,7 +51,7 @@ class PipelineRunMocked(unittest.TestCase):
             patch("wikidrift.pipeline.duckdb.connect", return_value=MagicMock()),
             patch("wikidrift.pipeline._snap_count", return_value=snaps),
             patch("wikidrift.pipeline.drift.verdict_dict", return_value=verdict),
-            patch("wikidrift.pipeline.drift.candidate_verdict", return_value=("Testland", "PIVOT?")),
+            patch("wikidrift.pipeline.drift.candidate_verdict", return_value=("Testland", verdict["verdict"])),
             patch("wikidrift.pipeline.Corpus", mock_corpus),
             patch("wikidrift.pipeline.drift.load_confirmation", return_value=confirmation),
             patch("wikidrift.pipeline.provenance.load_source_state",
@@ -135,26 +135,16 @@ class PipelineRunMocked(unittest.TestCase):
             "mscore", "lexical", "sources", "l5", "facts", "process_context",
         })
 
-
-@unittest.skipUnless(config.DB.exists(), "provenance.duckdb corpus not present")
-class Orchestration(unittest.TestCase):
-    def _run(self, article):
-        with contextlib.redirect_stdout(io.StringIO()):    # pipeline prints a report; keep test output clean
-            return pipeline.run(article, llm=False, corroborate=False)
-
-    def test_nakba_routes_addition_to_L2(self):
-        # canonical born-framed / addition case: L1 reads HEALTHY, the router catches reframe-by-addition
-        r = self._run("Nakba")
-        self.assertIn("HEALTHY", r["l1"])
-        self.assertIn("addition→L2", r["leads"])
-        self.assertFalse(r["l2_adjudicated"])              # offline ⇒ pending --llm, not adjudicated
-
-    def test_result_shape(self):
-        r = self._run("Photosynthesis")
-        self.assertEqual(set(r), {
-            "article", "l1", "l1_state", "leads", "l2_adjudicated", "l2", "trajectory",
-            "mscore", "lexical", "sources", "l5", "facts", "process_context",
-        })
+    def test_addition_lead_remains_pending_without_model(self):
+        with contextlib.ExitStack() as stack:
+            for item in self._common_patches(verdict={"verdict": "HEALTHY"}, leads=["addition→L2"]):
+                stack.enter_context(item)
+            client = stack.enter_context(patch("wikidrift.llm.make_client"))
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            result = pipeline.run("Testland", llm=False)
+        self.assertIn("addition→L2", result["leads"])
+        self.assertFalse(result["l2_adjudicated"])
+        client.assert_not_called()
 
 
 if __name__ == "__main__":

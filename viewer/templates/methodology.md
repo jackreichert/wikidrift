@@ -1,19 +1,9 @@
 # How it works
 
-WikiDrift reads an article's public history in layers. Each layer answers a different question, and
-the result is evidence to inspect rather than a single bias score.
+WikiDrift tracks words through public revisions of Wikipedia. It gives more weight to wording that survived for longer, then checks when substantial amounts disappeared.
 {: .summary}
 
-The method separates four questions that are easy to blur together:
-
-- **Change detection:** Was a substantial amount of established content replaced?
-- **Change interpretation:** Did the wording or stance move in a particular direction?
-- **External comparison:** Does the article differ from other language editions or from its own
-  citation history?
-- **Discovery:** Once a change has been found, which other articles are worth testing?
-
-Editor activity, controversy, and disagreement between languages add context. They do not tell us by
-themselves why a change happened or which version is correct.
+A rewrite tells you where to start reading. Compare the versions to see whether a claim changed, a paragraph moved or an editor corrected an error. A word count alone cannot distinguish those cases.
 
 ## Two kinds of article history
 
@@ -486,29 +476,6 @@ set or a complete audit of Wikipedia.
 Any English Wikipedia article can be processed by the same pipeline. The site shows the current test
 set, not a claim about the encyclopedia as a whole.
 
-## Research lineage
-
-WikiDrift combines several established lines of research:
-
-- [WikiWho](https://doi.org/10.1145/2566486.2568026) and
-  [TokTrack](https://arxiv.org/abs/1703.08244) provide the token-provenance lineage.
-- [Persistent Word Revisions](https://doi.org/10.1145/1641309.1641332) and
-  [WikiTrust](https://archives.iw3c2.org/www2007/papers/paper692.pdf) motivate treating survival as
-  meaningful evidence about text.
-- [Mind Your POV](https://arxiv.org/abs/1809.06951) is the closest temporal-framing precedent for
-  measuring language change around Wikipedia neutrality disputes.
-- [Mutual-revert research](https://arxiv.org/abs/1107.3689) supplies the controversy-measure family.
-- [Omnipedia](https://doi.org/10.1145/2207676.2208553),
-  [Manypedia](https://doi.org/10.1145/2462932.2462960), and
-  [InfoGap](https://arxiv.org/abs/2410.04282) establish cross-language framing and fact comparison as
-  useful, inspectable problems.
-
-No single publication supplies the whole pipeline. WikiDrift's contribution is the composition:
-detect durable content displacement without beginning from an editor list, attribute the public
-changes through provenance, add semantic and external checks, and keep editor graphs downstream of
-content evidence. More detailed paper notes are available in the repository's
-[`sources/` directory](https://github.com/jackreichert/wikidrift/tree/main/sources).
-
 ## Reproducibility
 
 - Article text and revision identifiers come from public Wikipedia APIs and open provenance tooling.
@@ -518,3 +485,23 @@ content evidence. More detailed paper notes are available in the repository's
 - The published site is static HTML built from saved result files in the
   [open-source repository](https://github.com/jackreichert/wikidrift/).
 - Process-context receipts preserve exact public revision or log links and explicit availability states.
+
+
+## Research behind the checks
+
+These papers inform individual checks. WikiDrift sets its own thresholds and combines the checks in a specific order. It starts with the text and uses editor overlap only to find other articles to examine. See the [research notes](https://github.com/jackreichert/wikidrift/tree/main/sources) for details.
+
+| Layer or check | What it does | Research sources |
+|---|---|---|
+| **Foundation: Track the words** | Records where passages came from, when they disappeared, and whether they later returned. This gives every later layer a repeatable history to inspect. | [WikiWho (Flöck & Acosta, 2014)](https://doi.org/10.1145/2566486.2568026), [TokTrack (Flöck, Erdogan & Acosta, 2017)](https://arxiv.org/abs/1703.08244), and [wikiwho_rs](https://github.com/Schuwi/wikiwho_rs) |
+| **Pre-check: Choose what to inspect** | Looks for unusual bursts of additions, removals, or churn in the revision metadata. These are routing leads for deeper checks, not findings about the prose. | [Detection of Editing Bursts and Extraction of Significant Keyphrases from Wikipedia Edit History (2020)](https://doi.org/10.1007/978-981-15-8731-3_4) |
+| **L1: Detect lasting changes** | Looks for large, lasting removal of wording that had been stable for a long time. It checks sharp interval changes first, then rolling twelve-month loss if those candidates do not confirm. Every candidate must pass the same revision-level collapse test before attribution. | [Persistent Word Revisions (Halfaker et al., 2009)](https://doi.org/10.1145/1641309.1641332), [WikiTrust (Adler & de Alfaro, 2007)](https://archives.iw3c2.org/www2007/papers/paper692.pdf), [WikiWho](https://doi.org/10.1145/2566486.2568026), and [TokTrack](https://arxiv.org/abs/1703.08244) |
+| **L2: Compare stance** | Uses an optional language-model check to compare the article's stance toward a focal subject across snapshots. By default, the focal subject is the article title. | [Mind Your POV (Pavalanathan, Han & Eisenstein, 2018)](https://arxiv.org/abs/1809.06951) and [Johnson et al. on Wikipedia's neutral-point-of-view practices (2025)](https://arxiv.org/abs/2510.21526) |
+| **L2.5: Compare the vocabulary** | Shows how different the before-and-after vocabularies are and which terms became more or less common. It does not label those terms as good, bad, or biased. | Standard Jensen-Shannon divergence and smoothed log-odds methods; [Mind Your POV](https://arxiv.org/abs/1809.06951) is the nearest Wikipedia-specific precedent used by the project |
+| **Context: Measure mutual reverts** | Measures sustained mutual reverts to show how openly contested the article was. A high or low score is context, not evidence of manipulation. | [Sumi and Yasseri et al. on mutual reverts and Wikipedia conflict](https://arxiv.org/abs/1107.3689) |
+| **L3: Show the evidence** | Turns an L1 candidate window into a before-and-after reading view. Where provenance is available, it also connects wording to the public revisions and accounts that introduced it. | Token-level evidence from [WikiWho](https://doi.org/10.1145/2566486.2568026) and [TokTrack](https://arxiv.org/abs/1703.08244) |
+| **L4: Find related articles** | Uses a confirmed rewrite to find other articles worth checking, then runs L1 independently on each one. Shared editors can suggest where to look, but never supply the result. | Attribution methods from [WikiWho](https://doi.org/10.1145/2566486.2568026) and [TokTrack](https://arxiv.org/abs/1703.08244); the content-first discovery sequence is WikiDrift's composition |
+| **L5: Compare framing across languages** | Checks whether other-language editions frame the same subject differently. The lightweight check prefers the coarse L1 window endpoints around a confirmed rewrite (not the minutes-long exact burst), matches other editions to those dates, and links to every version used. It falls back to a candidate window or current leads when confirmed evidence is unavailable. | [Omnipedia (Bao et al., 2012)](https://doi.org/10.1145/2207676.2208553) and [Manypedia (Massa & Scrinzi, 2012)](https://doi.org/10.1145/2462932.2462960) |
+| **L5: Compare facts across languages** | Checks a small set of important claims, such as dates, places, or counts, and reports where editions agree, differ, or contradict one another. | [InfoGap (Samir et al., 2024)](https://arxiv.org/abs/2410.04282) |
+| **L5: Compare citations** | Shows how cited domains and source types differ across languages or change across a rewrite. WikiDrift reports the mix but does not rate a source as reliable or biased. | [Baigutanova et al. (2023)](https://arxiv.org/abs/2309.00196) and [Yang & Colavizza (2024)](https://doi.org/10.1108/OIR-02-2023-0084) |
+| **Final reading: Put the signals together** | Places the separate checks side by side and records which thresholds fired. That count can strengthen a lead, but it is not a calibrated probability, bias score, or verdict. | [Greenstein & Zhu on Wikipedia slant](https://www.aeaweb.org/articles?id=10.1257/aer.102.3.343), their [Wikipedia-Britannica comparison](https://doi.org/10.25300/MISQ/2018/14084), and [Johnson et al.](https://arxiv.org/abs/2510.21526) |

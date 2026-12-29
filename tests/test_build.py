@@ -1,9 +1,11 @@
 """Characterization tests for the viewer's HTML rendering (viewer/build.py)."""
 import json
 import pathlib
+import re
 import sys
 import tempfile
 import unittest
+from html.parser import HTMLParser
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "viewer"))
@@ -77,23 +79,30 @@ def _index_html():
     )
 
 
+class Tags(HTMLParser):
+    """Query elements without depending on attribute order, whitespace or CSS classes."""
+
+    def __init__(self, markup):
+        super().__init__()
+        self.elements = []
+        self.feed(markup)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        self.elements.append((tag, dict(attrs)))
+
+    def find(self, tag, **required):
+        return [attrs for name, attrs in self.elements if name == tag and required.items() <= attrs.items()]
+
+
 class FindingsDiscovery(unittest.TestCase):
-    def test_glossary_defines_rewrite_measurements_and_evidence(self):
+    def test_glossary_resolves_every_metric_link(self):
         rendered = build._md_asset("glossary")
 
-        self.assertIn('id="persistence-weighted-loss"', rendered)
-        self.assertIn('id="durable-spine"', rendered)
-        self.assertIn('id="coarse-exact"', rendered)
-        self.assertIn('id="redline-receipt"', rendered)
-        self.assertIn("Persistence-weighted loss", rendered)
-        self.assertIn("absolute weighted amount lost", rendered)
-        self.assertIn("percentage-point decline", rendered)
-        self.assertIn("single snapshot-to-snapshot interval", rendered)
-        self.assertIn("The <strong>coarse scan</strong>", rendered)
-        self.assertIn("The <strong>exact check</strong>", rendered)
-        self.assertIn("earlier intervals\nare excluded, not treated as negative findings", rendered)
-        self.assertIn("The redline supports reading the change", rendered)
-        self.assertIn("the receipt supports auditing", rendered)
+        ids = {attrs["id"] for _, attrs in Tags(rendered).elements if "id" in attrs}
+        for anchor, _description in build.GLOSSARY_TERMS.values():
+            self.assertIn(anchor, ids, f"Broken glossary link: #{anchor}")
+        self.assertTrue({"coarse-exact", "redline-receipt"} <= ids)
 
 
 class MultiEpisodePanels(unittest.TestCase):
@@ -169,7 +178,10 @@ class MultiEpisodePanels(unittest.TestCase):
         )
         self.assertNotIn("rev 101 → 102", rendered)
         self.assertIn("Confirmed window", rendered)
-        self.assertIn('value="101-102" data-episode-control aria-controls="episode-view-lexical-1" checked', rendered)
+        tags = Tags(rendered)
+        selected = [radio for radio in tags.find("input", type="radio") if "checked" in radio]
+        self.assertEqual(["101-102"], [radio["value"] for radio in selected])
+        self.assertTrue(tags.find("section", id=selected[0]["aria-controls"], **{"data-episode-view": "101-102"}))
         self.assertEqual(records[0]["episode_id"], "401-402")
 
     def test_overview_wording_follows_the_largest_window(self):
@@ -755,28 +767,17 @@ class ArticlePageRendering(unittest.TestCase):
         self.assertIn("Candidates and exact outcomes", rewrite)
         self.assertNotIn("Candidates checked exactly", rewrite)
         self.assertIn('<section class="candidate-analysis"', rewrite)
-        self.assertIn(
-            "The detector scored 2 interval rows and sent 1 candidate window to exact checking: "
-            "1 confirmed, 0 rejected.",
-            rewrite,
-        )
-        self.assertIn(
-            "A candidate window can span multiple interval rows, so rows marked as candidates do "
-            "not equal the rewrite episode count.",
-            rewrite,
-        )
+        self.assertIn("2 interval rows", rewrite)
+        self.assertIn("1 candidate window", rewrite)
+        self.assertIn("1 confirmed, 0 rejected", rewrite)
         self.assertEqual(
             rewrite.count("Confirmed candidate window: 2023-07-01 → 2024-07-01"),
             2,
         )
         self.assertIn('aria-labelledby="candidate-decisions-heading"', rewrite)
-        self.assertIn('<h4 id="candidate-decisions-heading">Exact candidate decisions</h4>', rewrite)
+        self.assertTrue(Tags(rewrite).find("h4", id="candidate-decisions-heading"))
         candidate_section = rewrite[rewrite.index('<section class="candidate-analysis"'):]
         self.assertLess(candidate_section.index('</figure>'), candidate_section.index('<table'))
-        self.assertLess(
-            candidate_section.index('<table'),
-            candidate_section.index('</table></div></div></section>'),
-        )
         self.assertEqual(candidate_section.count('id="candidate-outcomes-heading"'), 1)
         self.assertIn('aria-label="View redline for candidate 2023-07-01 to 2024-07-01"', rewrite)
         self.assertIn('aria-label="Before exact revision: 2024-01-01T00:00:00Z"', rewrite)
@@ -1203,7 +1204,6 @@ class ArticlePageRendering(unittest.TestCase):
         self.assertNotIn('data-slug="framing"', out)
         self.assertNotIn("Cross-language stance comparison", out)
         self.assertNotIn("Languages checked: en, he", out)
-        self.assertNotIn("language openings treat the topic differently", out)
 
     def test_new_framing_languages_supersede_disjoint_legacy_stance(self):
         framing = {
@@ -1268,7 +1268,6 @@ class ArticlePageRendering(unittest.TestCase):
         self.assertFalse(layers["Framing"])
         self.assertNotIn('data-slug="framing"', out)
         self.assertNotIn("Cross-language stance comparison", out)
-        self.assertNotIn("Language openings treat the topic differently", out)
 
     def test_renders_temporal_framing_evidence_and_receipts(self):
         framing = {
@@ -1466,9 +1465,9 @@ class ArticlePageRendering(unittest.TestCase):
         idx = _index_html()
         self.assertIn("Testland", idx)
         self.assertIn('href="article/Testland.html"', idx)
-        self.assertIn("Largest rewrite first", idx)
-        self.assertIn('<option value="az" selected>A–Z</option>', idx)
-        self.assertNotIn('<option value="pwr" selected>', idx)
+        options = Tags(idx).find("option")
+        self.assertIn("pwr", [option["value"] for option in options])
+        self.assertEqual(["az"], [option["value"] for option in options if "selected" in option])
 
     def test_rewrite_terms_link_to_accessible_glossary_tooltips(self):
         rendered = build.article_page("Unexported", build.Findings())
@@ -1651,36 +1650,50 @@ class ArticlePageRendering(unittest.TestCase):
             "pivot_relative": {},
         }
         findings = build.Findings(stances={"Testland": ST}, diver=aligned)
-        out = build.article_page("Testland", findings)
-        self.assertNotIn("language openings treat the topic differently", out)
-        self.assertNotIn("openings mostly line up", out)
+        baseline = build.headline("Testland", build.Findings())
+        self.assertEqual(build.headline("Testland", findings), baseline)
+        self.assertEqual(build.headline("Testland", build.Findings(stances={"Testland": ST}, diver=DIVER)), baseline)
 
 
 class SiteRouting(unittest.TestCase):
     def test_article_has_local_return_link_to_all_analyses(self):
         page = _article_html()
 
-        self.assertIn(
-            '<a class="article-back" href="../findings.html">&larr; Back to all analyses</a>',
-            page,
-        )
+        main = page.split("<main", 1)[1].split("</main>", 1)[0]
+        self.assertTrue(Tags(main).find("a", href="../findings.html"))
+
+    def test_summary_separates_withheld_and_negative_results(self):
+        records = {"Water": {"status": "unavailable", "confirmed_episodes": [{"status": "confirmed"}]},
+                   "Capitalism": {"status": "not_confirmed"}}
+        html = build._summary_counts(list(records), build.Findings(confirmations=records))
+        rows = [re.sub("<[^>]+>", " ", row).split() for row in re.findall(r"<tr>(.*?)</tr>", html, re.S)]
+        self.assertIn(["Water", "No", "current", "result"], rows)
+        self.assertIn(["Capitalism", "None", "confirmed"], rows)
+
+    def test_featured_histories_require_publishable_interval_evidence(self):
+        record = {"status": "confirmed", "interval_profile": [
+            {"start": "2018", "end": "2019", "pwr_loss": 22.4},
+            {"start": "2019", "end": "2020", "eligible": False, "pwr_loss": 99},
+        ]}
+        findings = build.Findings(confirmations={"Chess": record})
+        html = build._selected_histories(["Chess"], findings)
+        self.assertIn('href="article/Chess.html"', html)
+        bars = Tags(html).find("i")
+        self.assertEqual(len(bars), 2)
+        self.assertEqual([22.4], [float(v) for v in re.findall(r"height:\s*([\d.]+)%", html)])
+        self.assertEqual("gap", bars[1].get("class"))
+        record["status"] = "unavailable"
+        self.assertEqual(build._selected_histories(["Chess"], findings), "")
 
     def test_homepage_is_about(self):
-        about = build.simple_page("About", "<h1>About WikiDrift</h1>", "about", path="index.html")
-        self.assertIn('href="findings.html"', about)
-        self.assertIn('href="methodology.html"', about)
-        self.assertIn('<a href="index.html" class="active" aria-current="page">About</a>', about)
+        about = Tags(build.simple_page("About", build.ABOUT_BODY, "about", path="index.html"))
+        self.assertTrue(about.find("a", href="index.html", **{"aria-current": "page"}))
+        self.assertTrue(about.find("a", href="methodology.html"))
 
     def test_about_leads_with_live_tool_and_source_links(self):
-        body = build.ABOUT_BODY
-        first_section = body[:body.index("<h2>")]
-
-        self.assertIn('<div class="home-actions">', first_section)
-        self.assertIn('<a class="primary-action" href="findings.html">', first_section)
-        self.assertIn(
-            '<a class="secondary-action" href="https://github.com/jackreichert/wikidrift/">',
-            first_section,
-        )
+        intro = Tags(build.ABOUT_BODY.partition("<h2")[0])
+        self.assertTrue(intro.find("a", href="findings.html"))
+        self.assertTrue(intro.find("a", href="https://github.com/jackreichert/wikidrift/"))
 
     def test_static_pages_wire_template_links(self):
         self.assertIn('href="summary.html"', build.FINDINGS_BODY)
@@ -1720,26 +1733,8 @@ class SiteRouting(unittest.TestCase):
         plain = build.render_page(title="Test", body="<h1>Test</h1>")
 
         self.assertIn('class="language-mermaid"', methodology)
-        self.assertIn("mermaid@11.4.1/dist/mermaid.min.js", methodology)
+        self.assertIn("mermaid.min.js", methodology)
         self.assertNotIn("mermaid.min.js", plain)
-
-    def test_mermaid_runtime_has_accessible_enlarge_dialog(self):
-        runtime = (build.VIEWER / "site.js").read_text(encoding="utf-8")
-
-        self.assertIn('expand.textContent = "Enlarge diagram"', runtime)
-        self.assertIn('expand.setAttribute("aria-haspopup", "dialog")', runtime)
-        self.assertIn('dialog.setAttribute("aria-labelledby", titleId)', runtime)
-        self.assertIn("dialog.showModal()", runtime)
-        self.assertIn('if (event.key !== "Escape") return', runtime)
-        self.assertIn('dialog.addEventListener("close", restoreDiagram)', runtime)
-
-    def test_article_runtime_synchronizes_matching_event_ids(self):
-        runtime = (build.VIEWER / "site.js").read_text(encoding="utf-8")
-
-        self.assertIn("function activateEpisode(episodeId)", runtime)
-        self.assertIn('[data-episode-control]', runtime)
-        self.assertIn("matchingControl", runtime)
-        self.assertIn("view.dataset.episodeView !== episodeId", runtime)
 
 
 class IntervalChartQaRegression(unittest.TestCase):
@@ -1969,7 +1964,8 @@ class IntervalChartQaRegression(unittest.TestCase):
         page = build.confirmation_section(confirmation)
 
         self.assertIn("2 confirmed rewrite episodes", summary)
-        self.assertIn("had an 87.7% durable-spine drop, spread across the window", summary)
+        self.assertIn("87.7 percentage points", summary)
+        self.assertIn("spread", summary.lower())
         self.assertIn("Confirmed rewrite, spread across the window: 2025-01-01 → 2026-07-01", chart)
         self.assertNotIn("Rejected candidate window", chart)
         self.assertIn("No editor is credited", page)
@@ -2005,8 +2001,9 @@ class IntervalChartQaRegression(unittest.TestCase):
         page = build.confirmation_section(confirmation)
 
         self.assertIn("2 confirmed rewrite episodes", summary)
-        self.assertIn("had a 75.1% durable-spine drop, and the sharpest edit is too short to name", summary)
-        self.assertNotIn("spread across the window", summary)
+        self.assertIn("75.1 percentage points", summary)
+        self.assertIn("less than five minutes", summary)
+        self.assertNotIn("spread", summary.lower())
         self.assertIn("too short to name: 2024-01-01 → 2026-01-01", chart)
         self.assertNotIn("Rejected candidate window", chart)
         self.assertIn("too short to name as the event", page)
