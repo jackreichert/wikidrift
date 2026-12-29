@@ -62,7 +62,6 @@ Feature: Reviewing a topic on its article page
       Then the candidate summary reads "1 confirmed, 2 rejected"
       And the page reports 1 confirmed rewrite episode
 
-    @bug
     Scenario: A healthy coarse scan is not described as a rejected candidate
       Given an exact confirmation whose coarse verdict is HEALTHY and which sent no candidate to exact checking
       When the topic page is generated
@@ -145,7 +144,7 @@ Feature: Reviewing a topic on its article page
         | loaded 32 of 42 expected snapshots                    | Rewrite analysis has incomplete source coverage |
         | candidate artifact could not be materialized          | Before-and-after evidence is unavailable        |
 
-    @bug @smell_withheld_copy_mismatch
+    @smell_withheld_copy_mismatch
     Scenario Outline: Reasons written by the redline export are not flattened into generic copy
       Given rewrite_status records the topic as unavailable with reason "<reason>"
       When the topic page is generated
@@ -347,7 +346,7 @@ Feature: Reviewing a topic on its article page
       Then the Framing tab says the comparison is at the endpoints of the confirmed rewrite
       And the stated window equals the confirmed episode's candidate window
 
-    @bug @smell_framing_claims_confirmed_while_rewrite_withheld
+    @smell_framing_claims_confirmed_while_rewrite_withheld
     Scenario Outline: Framing does not sell a confirmed rewrite while the rewrite verdict is withheld
       Given a pivot_relative framing artifact
       And the rewrite verdict is withheld because "<reason>"
@@ -379,7 +378,7 @@ Feature: Reviewing a topic on its article page
       When the topic page is generated
       Then the Framing tab does not describe 2015-01-01 to 2016-01-01 as a confirmed rewrite
 
-    @bug @smell_framing_mode_mismatch
+    @smell_framing_mode_mismatch
     Scenario Outline: Static framing does not claim an endpoint comparison
       Given a framing artifact with mode <mode> that records a pivot window
       When the topic page is generated
@@ -410,7 +409,6 @@ Feature: Reviewing a topic on its article page
       Then the Framing tab says no clear differences were recorded
       And the Overview shows no "clear differences" signal
 
-    @bug
     Scenario Outline: Overview framing counts equal the Framing tab rows
       Given a framing artifact with <rows> divergence rows of which <contradict> contradict
       When the topic page is generated
@@ -423,7 +421,6 @@ Feature: Reviewing a topic on its article page
         | 3    | 0          | 3 clear differences            |
         | 3    | 2          | 3 clear differences · 2 contradict |
 
-    @bug
     Scenario Outline: The Overview only says framing compared around the rewrite window for temporal modes
       Given a framing artifact with mode <mode>
       When the topic page is generated
@@ -465,7 +462,6 @@ Feature: Reviewing a topic on its article page
       And the Overview wording signal also says the wording changed a lot
       And the page summary includes the same wording signal
 
-    @bug
     Scenario: Exact rejection is not listed as no candidate found
       Given an exact confirmation that rejected its candidate
       When the topic page is generated

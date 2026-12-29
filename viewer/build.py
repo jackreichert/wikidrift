@@ -1116,6 +1116,12 @@ def _rewrite_info(article, f):
     return "unavailable", None
 
 
+def _healthy_scan(confirmation):
+    return (confirmation.get("status") == "not_confirmed"
+            and confirmation.get("coarse_verdict") == "HEALTHY"
+            and not confirmation.get("evaluated_candidates"))
+
+
 def _rewrite_state(article, f):
     return _rewrite_info(article, f)[0]
 
@@ -1185,7 +1191,14 @@ def _unavailable_rewrite_copy(reason, has_intervals=False):
             "The saved token corpus does not contain enough snapshots to run L1 for this article. "
             "This is insufficient coverage, not a finding that no rewrite occurred.",
         )
-    if reason == "candidate artifact could not be materialized":
+    if reason == "legacy coarse pivot lacks compatible evidence receipt":
+        return (
+            "Evidence missing for an older candidate",
+            "The older scan identified a possible rewrite, but its evidence record cannot verify the comparison.",
+        )
+    if reason == "candidate artifact could not be materialized" or (
+        reason and reason.startswith("candidate pair could not be materialized:")
+    ):
         return (
             "Before-and-after evidence is unavailable",
             "L1 found a candidate interval, but its exact revision text could not be exported. "
@@ -1565,7 +1578,7 @@ def _signal_cards(article, f):
             f'See <a href="#diff">Rewrite</a>.</p></div>'
         )
     elif _rewrite_state(article, f) == "none":
-        exact_rejection = confirmation.get("status") == "not_confirmed"
+        exact_rejection = confirmation.get("status") == "not_confirmed" and not _healthy_scan(confirmation)
         cards["rewrite"] = (
             f'<div class="signal-card cool">'
             f'<div class="signal-label">Rewrite scan</div>'
@@ -1626,12 +1639,15 @@ def _signal_cards(article, f):
     divs = _framing_divergences(fr)
     if divs:
         n_c = sum(1 for d in divs if d.get("verdict") == "contradict")
+        compared = [record for record in _framing_records(fr) if _framing_record_has_comparison(record)]
+        temporal = all(_is_temporal_framing(record) and record.get("pivot_window") for record in compared)
+        note = "Compared around the rewrite window. " if temporal else ""
         cards["openings"] = (
             f'<div class="signal-card hot">'
             f'<div class="signal-label">How openings sound</div>'
-            f'<div class="signal-value">{len(divs)} clear differences'
+            f'<div class="signal-value">{len(divs)} clear difference{"s" if len(divs) != 1 else ""}'
             f'{f" · {n_c} contradict" if n_c else ""}</div>'
-            f'<p class="signal-note">Compared around the rewrite window. '
+            f'<p class="signal-note">{note}'
             f'See <a href="#framing">Framing</a>.</p></div>'
         )
 
@@ -2640,6 +2656,12 @@ def confirmation_section(confirmation, pivots=None, slug=None):
     candidate_receipt = _candidate_evaluations_receipt(confirmation, pivots, slug, episodes)
     interval_chart = _interval_profile_chart(confirmation, nested=bool(candidate_receipt))
     candidate_analysis = _candidate_analysis(confirmation, interval_chart, candidate_receipt)
+    if _healthy_scan(confirmation):
+        return (
+            '<h2>No candidate rewrite window was found</h2>'
+            '<p class="missing-note">No interval met the threshold for a closer revision check.</p>'
+            f'{_durable_spine_explanation()}{candidate_analysis}'
+        )
     if not episodes:
         return (
             '<h2>No candidate rewrite window was confirmed</h2>'
@@ -3108,6 +3130,10 @@ def _rewrite_confirms_window(confirmation, pivot):
     return False
 
 
+def _is_temporal_framing(record):
+    return record.get("mode") in ("candidate_relative", "pivot_relative")
+
+
 def framing_lite_block(fr, confirmation=None):
     """Extra cross-language opening comparisons (when present)."""
     if not fr:
@@ -3117,9 +3143,9 @@ def framing_lite_block(fr, confirmation=None):
     summary = fr.get("summary") or ""
     pivot = fr.get("pivot_window")
     mode = fr.get("mode") or ("pivot_informed_static" if pivot else "static")
-    temporal = mode in ("candidate_relative", "pivot_relative")
+    temporal = _is_temporal_framing(fr)
     pivot_note = ""
-    if pivot:
+    if temporal and pivot:
         confirms = _rewrite_confirms_window(confirmation, pivot)
         if confirms is False:
             window_label = "L1 candidate window"
@@ -3129,6 +3155,8 @@ def framing_lite_block(fr, confirmation=None):
             f'<p class="muted">Compared matched historical lead revisions at the endpoints of the '
             f'{window_label} from {esc(pivot.get("start", "?"))} to {esc(pivot.get("end", "?"))}.</p>'
         )
+        if (confirmation or {}).get("status") == "unavailable":
+            pivot_note += '<p class="muted">The rewrite verdict for this comparison is withheld.</p>'
     head = (
         f'<h3 class="col-h">Cross-language lead comparison</h3>'
         f'<p class="lead">{WHAT["framing"]}</p>'
@@ -3267,7 +3295,7 @@ def _layer_flags(article, f):
     has_facts = bool(f.factchecks.get(article))
     has_rev = bool(_version_records(f.receipts.get(article), framing))
     return [
-        ("Rewrite" if rewrite_state != "none" else "Rewrite (no candidate found)",
+        ("Rewrite",
          rewrite_state != "unavailable" or bool(_retained_analysis(article, f)), "not available"),
         ("Vocabulary", has_lex, "not available"),
         ("Ideas", _ideas_available(f.ideas.get(article)), "not available"),

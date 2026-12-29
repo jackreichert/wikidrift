@@ -718,14 +718,18 @@ class ParallelTopicCoverage(unittest.TestCase):
             self.assertEqual(state["completed_stages"], ["analyze"])
 
     def test_run_topic_item_returns_failure_when_worker_raises(self):
-        with unittest.mock.patch.object(
-            cover_missing_topics, "_run_topic_commands", side_effect=ValueError("bad command")
+        with (
+            tempfile.TemporaryDirectory() as temp_dir,
+            unittest.mock.patch.object(cover_missing_topics, "_run_topic_commands", side_effect=ValueError("bad command")),
         ):
             result = cover_missing_topics._run_topic_item(
                 ("Testland", [["bad"]]),
-                articles_dir=pathlib.Path("articles"),
+                articles_dir=pathlib.Path(temp_dir),
                 resume=False,
             )
+            log = pathlib.Path(result["log_path"])
+            self.assertTrue(log.is_relative_to(temp_dir))
+            self.assertIn("ValueError: bad command", log.read_text(encoding="utf-8"))
 
         self.assertFalse(result["succeeded"])
         self.assertEqual(result["error"], "bad command")

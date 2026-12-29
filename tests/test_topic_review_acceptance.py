@@ -624,12 +624,13 @@ class WithheldNeverReadsAsFindingOrNoFinding(unittest.TestCase):
 
     @scenario("Reasons written by the redline export are not flattened into generic copy")
     def test_export_reasons_not_flattened(self):
-        keywords = {"materialized": "materializ", "legacy": "legacy"}
+        keywords = {"materialized": "revision text", "legacy": "older candidate"}
 
         def check(row):
             page = render(rewrite_status={T: {"state": "unavailable", "reason": row["reason"]}})
             self.assertNotEqual("Rewrite analysis is not available", page.heading("diff"))
             key = next(word for word in keywords if word in row["reason"])
+            self.assertEqual(page.heading("diff"), page.rewrite_signal)
             self.assertIn(keywords[key], page.text("diff").lower())
         each_example("Reasons written by the redline export are not flattened into generic copy", check)
 
@@ -966,7 +967,10 @@ class FramingAgreesWithData(unittest.TestCase):
             mode = None if row["mode"].startswith("(") else row["mode"]
             page = render(framings={T: framing(mode=mode)})
             text = page.text("framing")
-            self.assertNotIn("historical lead revisions at the endpoints", text)
+            self.assertIn("Framing", page.tabs)
+            for date in window(0):
+                self.assertNotIn(date, text)
+            self.assertNotRegex(text, r"(?i)historical lead revisions|endpoints of the")
         each_example("Static framing does not claim an endpoint comparison", check)
 
     @scenario("Failed or insufficient framing is absent and not a no-difference result")
