@@ -460,11 +460,10 @@ class FeatureBinding(unittest.TestCase):
         unbound = sorted(set(SCENARIOS) - set(BOUND))
         self.assertEqual([], unbound, "scenarios without a test")
 
-    def test_bug_scenarios_are_tagged_and_the_smell_taxonomy_is_covered(self):
+    def test_smell_taxonomy_is_covered(self):
         tags = set().union(*(entry["tags"] for entry in SCENARIOS.values()))
         for smell in SMELLS:
             self.assertIn(f"@smell_{smell}", tags, f"no scenario carries @smell_{smell}")
-        self.assertTrue(any("@bug" in entry["tags"] for entry in SCENARIOS.values()))
 
     def test_every_scenario_names_a_rule_level_policy_or_bug_state(self):
         for name, entry in SCENARIOS.items():
@@ -569,13 +568,12 @@ class RewriteTabAgreesWithData(unittest.TestCase):
 
     @scenario("rewrite_status finding without any pivots does not read as a finding")
     def test_finding_without_pivots(self):
-        try:
-            page = render(rewrite_status={T: {"state": "finding"}})
-        except Exception as exc:  # noqa: BLE001
-            self.fail(f"the topic page could not be generated: {type(exc).__name__}: {exc}")
+        page = render(rewrite_status={T: {"state": "finding"}})
         self.assertEqual("Rewrite analysis is not available", page.heading("diff"))
         self.assertEqual([], page.redline_links())
-        self.assertNotRegex(page.text("diff") + page.summary, r"(?i)candidate rewrite window|confirmed")
+        # Metric definitions can mention confirmation even when this article has no evidence.
+        evidence = re.sub(r'<aside\b.*?</aside>', "", page.panel("diff"), flags=re.S)
+        self.assertNotRegex(text_of(evidence) + page.summary, r"(?i)candidate rewrite window|confirmed")
 
 
 # ---------------------------------------------------------------------------
@@ -1069,7 +1067,7 @@ class OverviewMatchesTabs(unittest.TestCase):
         page = render(lexical={T: {"article": T, "episodes": [LEXICAL_EVENT, second]}})
         self.assertIn("wording changed a lot", page.text("lexical"))
         self.assertEqual("wording changed a lot", page.signal("wording"))
-        self.assertNotRegex(page.summary, r"(?i)only mild change")
+        self.assertIn(page.signal("wording"), page.summary.lower())
 
     @scenario("Exact rejection is not listed as no candidate found")
     def test_rejection_not_no_candidate(self):
@@ -1099,7 +1097,10 @@ class OverviewMatchesTabs(unittest.TestCase):
         for i, verdict in enumerate(verdicts):
             cell = re.search(rf'<th scope="row">Question {i}\?</th><td[^>]*>(.*?)</td>', facts, re.S)
             self.assertEqual(labels[verdict], text_of(cell.group(1)))
-        self.assertIn("1 factual question out of 7 contradicts across languages", page.summary)
+        for cue, verdict in (("conflict", "contradict"), ("differ", "differ")):
+            with self.subTest(verdict=verdict):
+                count = verdicts.count(verdict)
+                self.assertRegex(page.summary, rf"(?i)\b{cue}[^.]*?\b{count} (?:out )?of {len(verdicts)}\b")
 
     @scenario("Candidate windows on the Overview equal the Rewrite tab")
     def test_candidate_windows(self):

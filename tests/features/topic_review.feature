@@ -87,7 +87,6 @@ Feature: Reviewing a topic on its article page
       Then the Rewrite panel says the rewrite analysis needs refresh
       And no candidate window, redline link or rewrite headline is shown
 
-    @bug
     Scenario: rewrite_status finding without any pivots does not read as a finding
       Given rewrite_status records the topic as finding
       And no pivots file exists for it
@@ -165,7 +164,6 @@ Feature: Reviewing a topic on its article page
       And it states that missing coverage is not a negative finding
       And the page summary does not mention a confirmed rewrite
 
-    @bug
     Scenario: A topic with only withheld evidence is not summarised as mild change
       Given a confirmation that is unavailable because "artifact withheld: stable endpoint receipt is missing"
       And no other evidence exists for the topic
@@ -465,7 +463,7 @@ Feature: Reviewing a topic on its article page
       When the topic page is generated
       Then the Vocabulary tab says the wording changed a lot
       And the Overview wording signal also says the wording changed a lot
-      And the page summary does not say only mild change shows up
+      And the page summary includes the same wording signal
 
     @bug
     Scenario: Exact rejection is not listed as no candidate found
@@ -485,7 +483,7 @@ Feature: Reviewing a topic on its article page
       When the topic page is generated
       Then the Overview reads "1 contradiction · 2 compatible differences · 3 agree · 1 not enough"
       And the Facts tab reports the same four counts and lists 7 questions with those verdicts
-      And the page summary says "1 factual question out of 7 contradicts across languages"
+      And the summary reports 1 conflict and 2 compatible differences among 7 questions
 
     Scenario: Candidate windows on the Overview equal the Rewrite tab
       Given a topic with 2 candidate redline pivots and no exact confirmation

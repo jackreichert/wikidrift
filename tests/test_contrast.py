@@ -1,4 +1,4 @@
-"""The viewer's OKLCH palette must stay WCAG 2.1 AA — regression guard on every design change."""
+"""Check palette parsing and luminance math. The site job gates the actual CSS pairs."""
 import pathlib
 import sys
 import unittest
@@ -8,13 +8,17 @@ import check_contrast as cc  # noqa: E402
 
 
 class ContrastAA(unittest.TestCase):
-    def test_every_rendered_pair_passes_AA(self):
-        failures = [(fg, bg, cc.contrast(fg, bg), cc.AA[kind])
-                    for fg, bg, kind, _ in cc.PAIRS if cc.contrast(fg, bg) < cc.AA[kind]]
-        self.assertEqual(failures, [], f"AA failures: {failures}")
+    def test_last_root_declaration_wins(self):
+        colors = cc.palette(":root {--ink:#fff; --bg:oklch(100% 0 0)} :root{--ink:#123456}")
+        self.assertEqual(colors["ink"], (18, 52, 86))
+        self.assertEqual(colors["bg"], (255, 255, 255))
+
+    def test_reference_luminance(self):
+        self.assertEqual(cc.rel_luminance((0, 0, 0)), 0)
+        self.assertAlmostEqual(cc.rel_luminance((255, 255, 255)), 1)
+        self.assertAlmostEqual(cc.rel_luminance((255, 0, 0)), 0.2126)
 
     def test_body_text_is_high_contrast(self):
-        # editorial monochrome: near-black ink on white should be well above the 4.5 floor
         self.assertGreater(cc.contrast("ink", "paper"), 12.0)
 
 

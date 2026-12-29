@@ -1107,7 +1107,7 @@ def _rewrite_info(article, f):
     recorded = f.rewrite_status.get(article)
     if isinstance(recorded, dict) and recorded.get("state") in {"none", "unavailable"}:
         return recorded["state"], recorded.get("reason")
-    if recorded in {"none", "unavailable"}:
+    if isinstance(recorded, str) and recorded in {"none", "unavailable"}:
         return recorded, None
     lexical = f.lexical.get(article) or {}
     span = str(lexical.get("span") or "").lower()
@@ -1436,6 +1436,8 @@ def headline(article, f):
         src = f.sources.get(article)
         if src and (src.get("added") or src.get("dropped")):
             return "The mix of cited sources changed."
+        if confirmation.get("status") == "unavailable":
+            return _unavailable_rewrite_copy(_rewrite_info(article, f)[1])[0] + "."
         return "Open the overview to see which checks have results for this article."
 
     if len(bits) == 1:

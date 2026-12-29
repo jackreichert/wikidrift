@@ -404,9 +404,6 @@ class ArticlePageChecklist(unittest.TestCase):
     def setUpClass(cls):
         cls.reports = scan()
 
-    def test_published_articles_exist(self):
-        self.assertGreater(len(self.reports), 0)
-
     def test_each_article_page(self):
         self.assertTrue(self.reports)
         for report in self.reports:

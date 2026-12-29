@@ -9,7 +9,7 @@
   --intro: 48rem;         /* page titles + summaries on tool pages */
   --paper:#fff;--surface:#fafafa;--chrome:#f3f3f3;
   --ink:#000;--muted:#333;--faint:#555;--dim:#888;
-  --line:#e8e8e8;--line-strong:#d0d0d0;--control:#bbb;
+  --line:#e8e8e8;--line-strong:#d0d0d0;--control:#778398;--on-dark:#ccd4e6;
   --accent:#000;
   --sans:"Source Sans Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
   --crit-bg:oklch(93% 0.055 25);--crit-fg:oklch(43% 0.16 25);
@@ -711,6 +711,7 @@ h1,.prose h2,.section-head h2,.guide h2,.history h3,.finding h2{
 .prose table{display:block;overflow-x:auto}
 .prose th,.prose td{min-width:10rem}
 .controls{position:static}
+.search,.sortsel,.pg,.diagram-expand,.diagram-close,.episode-option,.home-actions .secondary-action{border-color:var(--control)}
 .search,.count,.sortlab,.pgn,.footer-links a,.footer-base p{font-weight:400}
 .search:focus{border-color:var(--accent);box-shadow:0 0 0 2px #183dd030}
 .sortsel{appearance:none;padding-right:2rem;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10'%3E%3Cpath d='M2 2l5 5 5-5' stroke='%2335405a' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right .65rem center}
@@ -721,7 +722,7 @@ h1,.prose h2,.section-head h2,.guide h2,.history h3,.finding h2{
 .signal-label,.layer-state,.layer-id,.kicker{font-size:.79rem}
 .analysis-layer h3{font-size:1.25rem}
 footer.site{background:var(--ink)}
-.footer-links a,.footer-base p,.footer-brand p{color:#ccd4e6}
+.footer-links a,.footer-base p,.footer-brand p{color:var(--on-dark)}
 @media(max-width:960px){
   .brand .project-credit{display:none}
   .home-actions a{padding:.74rem .88rem}
